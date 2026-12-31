@@ -43,6 +43,9 @@ the same ice, so the bend is readable skill, never luck.
   **Every restart is a fresh sheet**: new ice, new ribbon positions, a new
   coin toss and new AI choices (a `?seed=` URL instead gives a deterministic
   seed-plus-restart sequence for reproducible scenes).
+- A **big centre scoreboard** (`EMBER 2 : 1 GLACIER`, leader highlighted)
+  keeps the match score readable at a glance, with the per-end mini table,
+  end count, hammer and remaining-stone dots around it.
 - The tactical panel shows who is counting, the skip's suggested shot call,
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and

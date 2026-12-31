@@ -1068,47 +1068,42 @@ export class Renderer {
       label(g, def.name, 66, 82, INK, 30, 'left', 800);
       label(g, def.goal, 66, 110, DIM, 15, 'left', 600);
       const best = state.career.stars[def.id] || 0;
-      label(g, `BEST ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`, 700, 62, best ? GOLD : DIM, 19, 'left', 800);
+      label(g, `BEST ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`, 700, 64, best ? GOLD : DIM, 24, 'left', 800);
       label(g, `STONE ${Math.min(shotsUsed + 1, def.shots)} OF ${def.shots}`, 700, 92, INK, 16, 'left', 800);
       label(g, state.iceSummary, 700, 116, DIM, 13, 'left', 700);
       return;
     }
-    label(g, 'AURORA HOUSE', 66, 52, INK, 25, 'left', 800);
-    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : `vs ${RIVAL.name} · GLACIER SKIP`, 67, 76, '#7fe3f0', 12.5, 'left', 700);
-    label(g, `${state.difficultyLabel} · ${state.endsTotal} ENDS`, 67, 102, DIM, 12, 'left', 600);
+    // Compact title block on the left; the big score owns the centre so the
+    // match score reads at a glance, even on a phone preview.
+    label(g, 'AURORA HOUSE', 66, 46, INK, 20, 'left', 800);
+    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : `vs ${RIVAL.name}`, 67, 68, '#7fe3f0', 12, 'left', 700);
+    label(g, `${state.difficultyLabel} · ${state.endsTotal} ENDS`, 67, 88, DIM, 11.5, 'left', 600);
 
-    const tableX = 318;
-    const colW = 44;
-    const ends = state.endsTotal;
-    label(g, 'END', tableX, 44, DIM, 11, 'left', 700);
-    for (let e = 0; e < ends; e++) {
-      const x = tableX + 132 + e * colW;
-      const current = e === state.end - 1 && state.phase !== 'matchSummary';
-      if (current) {
-        roundRect(g, x - 19, 30, 38, 82, 8);
-        g.fillStyle = 'rgba(255,196,64,0.16)';
-        g.fill();
-      }
-      label(g, String(e + 1), x, 44, current ? GOLD : DIM, 12, 'center', 700);
-    }
-    label(g, 'TOT', tableX + 132 + ends * colW + 10, 44, DIM, 11, 'center', 700);
-    TEAMS.forEach((team, t) => {
-      const y = 74 + t * 34;
-      g.beginPath();
-      g.arc(tableX + 8, y - 6, 8, 0, Math.PI * 2);
-      g.fillStyle = team.handle;
+    const [nameA, nameB] = state.teamNames;
+    const [totalA, totalB] = state.totals;
+    const leader = totalA === totalB ? -1 : (totalA > totalB ? 0 : 1);
+    const cx = 566;
+    if (leader !== -1) {
+      roundRect(g, leader === 0 ? cx - 252 : cx + 62, 28, 190, 62, 16);
+      g.fillStyle = leader === 0 ? 'rgba(255,180,84,0.16)' : 'rgba(127,227,240,0.15)';
       g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.7)';
-      g.lineWidth = 1.4;
+      g.strokeStyle = leader === 0 ? 'rgba(255,180,84,0.65)' : 'rgba(127,227,240,0.6)';
+      g.lineWidth = 1.6;
       g.stroke();
-      label(g, state.teamNames[t], tableX + 24, y, INK, 14.5, 'left', 800);
-      for (let e = 0; e < ends; e++) {
-        const x = tableX + 132 + e * colW;
-        const value = state.scores[e] ? state.scores[e][t] : null;
-        label(g, value === null ? '·' : String(value), x, y + 2, value ? INK : DIM, 19, 'center', 800);
-      }
-      label(g, String(state.totals[t]), tableX + 132 + ends * colW + 10, y + 3, GOLD, 24, 'center', 800);
-    });
+    }
+    label(g, nameA, cx - 70, 66, leader === 0 ? GOLD : TEAMS[0].accent, 23, 'right', 800);
+    label(g, `${totalA} : ${totalB}`, cx, 74, INK, 48, 'center', 800);
+    label(g, nameB, cx + 70, 66, leader === 1 ? GOLD : TEAMS[1].accent, 23, 'left', 800);
+    label(g, leader === -1 ? 'TIED' : `${state.teamNames[leader]} LEADS`, cx, 98,
+      leader === -1 ? DIM : GOLD, 11, 'center', 800);
+
+    // Per-end mini table on one line under the big score.
+    const ends = state.endsTotal;
+    const lineFor = (t) => Array.from({ length: ends }, (_, e) =>
+      state.scores[e] ? String(state.scores[e][t]) : '·').join('  ');
+    label(g, 'ENDS', 318, 122, DIM, 10.5, 'left', 700);
+    label(g, `${TEAMS[0].short}  ${lineFor(0)}`, 372, 122, TEAMS[0].accent, 13, 'left', 750);
+    label(g, `${TEAMS[1].short}  ${lineFor(1)}`, 372 + 150 + ends * 22, 122, TEAMS[1].accent, 13, 'left', 750);
 
     const rx = 878;
     label(g, `END ${Math.min(state.end, state.endsTotal)} / ${state.endsTotal}`, rx, 50, INK, 21, 'left', 800);
