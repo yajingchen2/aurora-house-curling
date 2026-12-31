@@ -227,7 +227,12 @@ export class Renderer {
     g.rect(SHEET.left - 14, SHEET.top - 14, SHEET.width + 28, SHEET.bottom - SHEET.top + 28);
     g.clip();
     const cam = state.camera || { scale: 1, x: 548, y: SHEET.centerY };
-    g.translate(cam.x, cam.y);
+    // Impact shudder: a few pixels on a heavy hit, decaying fast; the HUD
+    // outside this layer stays put, so it reads as granite, not seasickness.
+    const shake = state.shakeAmp || 0;
+    const shakeX = shake * Math.sin(state.time * 91);
+    const shakeY = shake * Math.cos(state.time * 113) * 0.7;
+    g.translate(cam.x + shakeX, cam.y + shakeY);
     g.scale(cam.scale, cam.scale);
     g.translate(-cam.x, -cam.y);
     g.drawImage(this.ice, 0, 0);
@@ -252,6 +257,7 @@ export class Renderer {
     }
     this.drawSparks(g, state);
     this.drawParticles(g, state);
+    this.drawImpacts(g, state);
     g.restore();
 
     this.drawScoreboard(g, state);
@@ -622,6 +628,12 @@ export class Renderer {
     const isShot = counting.shot === stone;
     g.save();
     g.translate(stone.x, stone.y);
+    // Elastic pop in the instant after a collision, scaled by impact.
+    if (stone.pop) {
+      const age = stone.popAge || 0;
+      const s = 1 + 0.15 * stone.pop * Math.exp(-age * 9) * Math.cos(age * 40);
+      g.scale(s, s);
+    }
     g.beginPath();
     g.ellipse(4, 7, STONE_RADIUS * 1.08, STONE_RADIUS * 0.85, 0, 0, Math.PI * 2);
     g.fillStyle = 'rgba(18,48,72,0.34)';
@@ -700,6 +712,20 @@ export class Renderer {
     g.arc(0, 0, 2.4, 0, Math.PI * 2);
     g.fillStyle = '#eef6fa';
     g.fill();
+    // Contact flash: both stones light up for a beat after a hit.
+    if (stone.flash > 0.02) {
+      g.beginPath();
+      g.arc(0, 0, STONE_RADIUS, 0, Math.PI * 2);
+      g.fillStyle = `rgba(255,255,255,${(stone.flash * 0.5).toFixed(3)})`;
+      g.fill();
+      g.beginPath();
+      g.arc(0, 0, STONE_RADIUS + 3 + (1 - stone.flash) * 7, 0, Math.PI * 2);
+      g.strokeStyle = team.accent;
+      g.globalAlpha = stone.flash * 0.9;
+      g.lineWidth = 3;
+      g.stroke();
+      g.globalAlpha = 1;
+    }
     g.restore();
   }
 
@@ -769,13 +795,71 @@ export class Renderer {
   }
 
   drawSparks(g, state) {
+    g.save();
+    g.lineCap = 'round';
     for (const s of state.sparks) {
+      const a = clamp(s.life, 0, 1);
+      // Motion streak behind each spark, then a bright head.
+      g.globalAlpha = a * 0.75;
+      g.strokeStyle = s.colour || '#ffffff';
+      g.lineWidth = Math.max(1, (s.size || 2.2) * 0.65);
+      line(g, s.x - (s.vx || 0) * 0.035, s.y - (s.vy || 0) * 0.035, s.x, s.y);
+      g.globalAlpha = a * 0.95;
       g.beginPath();
-      g.arc(s.x, s.y, (s.size || 2.2) * clamp(s.life, 0, 1), 0, Math.PI * 2);
+      g.arc(s.x, s.y, (s.size || 2.2) * a, 0, Math.PI * 2);
       g.fillStyle = s.colour || '#ffffff';
-      g.globalAlpha = clamp(s.life, 0, 1) * 0.95;
       g.fill();
+    }
+    g.restore();
+  }
+
+  // Collision shockwaves: an expanding ring, a white-hot contact flash and,
+  // on heavy hits, a starburst — all scaled by impact strength so a light
+  // tap and a firm takeout read completely differently.
+  drawImpacts(g, state) {
+    for (const im of state.impacts || []) {
+      const t = clamp(im.age / im.life, 0, 1);
+      const strength = im.strength;
+      g.save();
+      // Contact flash.
+      const flashR = 24 + 52 * strength;
+      const grad = g.createRadialGradient(im.x, im.y, 1, im.x, im.y, flashR);
+      grad.addColorStop(0, `rgba(255,255,255,${(0.9 * (1 - t) * (1 - t)).toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(255,217,122,${(0.45 * (1 - t)).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255,217,122,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(im.x, im.y, flashR, 0, Math.PI * 2);
+      g.fill();
+      // Shockwave rings.
+      for (const [delay, width, alpha] of [[0, 5, 0.85], [0.18, 3, 0.5]]) {
+        const rt = clamp((t - delay) / (1 - delay), 0, 1);
+        if (rt <= 0) continue;
+        const r = 12 + (1 - (1 - rt) * (1 - rt)) * (44 + 92 * strength);
+        g.beginPath();
+        g.arc(im.x, im.y, r, 0, Math.PI * 2);
+        g.strokeStyle = im.colour || '#ffd97a';
+        g.globalAlpha = (1 - rt) * alpha * (0.45 + 0.55 * strength);
+        g.lineWidth = Math.max(1, width * (1 - rt * 0.7) * (0.6 + strength));
+        g.stroke();
+      }
       g.globalAlpha = 1;
+      // Starburst spikes on heavy hits.
+      if (strength > 0.42) {
+        const len = (30 + 74 * strength) * (1 - t * 0.45);
+        g.strokeStyle = '#ffffff';
+        g.lineCap = 'round';
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + im.age * 1.5;
+          g.globalAlpha = (1 - t) * 0.8;
+          g.lineWidth = 2.6 - t * 1.6;
+          line(g,
+            im.x + Math.cos(a) * 14, im.y + Math.sin(a) * 14,
+            im.x + Math.cos(a) * len, im.y + Math.sin(a) * len);
+        }
+        g.globalAlpha = 1;
+      }
+      g.restore();
     }
   }
 
@@ -865,7 +949,7 @@ export class Renderer {
     label(g, 'C U R L I N G', 640, 160, '#7fe3f0', 30, 'center', 800);
     label(g, 'Ride the aurora ribbons — living northern ice bends every stone',
       640, 196, '#cfeaf5', 19, 'center', 650);
-    label(g, '3 modes · 6 shot challenges · 18 stars · rival skip Sigrid Frost',
+    label(g, '3 modes · 6 shot challenges · 18 stars · coin-toss hammer · fresh ice every restart',
       640, 224, DIM, 15, 'center', 600);
 
     // Mode cards.
@@ -900,7 +984,7 @@ export class Renderer {
     }
     label(g, 'Mouse aims the broom · hold & release sets weight · A/D turn · hold to sweep · V replay · Esc menu',
       640, 672, 'rgba(207,234,245,0.85)', 14, 'center', 600);
-    label(g, 'Cold ribbons run long and curl hard · warm ribbons check stones up — the preview line shows both',
+    label(g, 'Impact shockwaves and ice spray on every hit · cold ribbons run long, warm ones check stones up',
       640, 696, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
   }
 
@@ -1356,22 +1440,26 @@ export class Renderer {
     const rows = [
       ['Modes', 'MATCH vs Sigrid Frost (CLUB/PRO) · CHALLENGE: 6 star-graded'],
       ['', 'shot puzzles · 2P LOCAL hot-seat. 2, 4 or 6 ends, 6 stones a side.'],
+      ['Hammer', 'A coin toss opens every match: the winner holds the hammer'],
+      ['', 'and throws last, so the other side throws first. Scoring hands'],
+      ['', 'the hammer over; blank ends keep it. Fresh toss every restart.'],
       ['Aim', 'Move the mouse to place the broom. The glowing line previews'],
       ['', 'the real path — including the bend through aurora ribbons.'],
       ['Ribbons', 'Cold ribbons: less friction, more curl — stones run long.'],
       ['', 'Warm ribbons: grippy ice — stones check up and straighten.'],
-      ['Ice', 'Each end rolls KEEN / TRUE / HEAVY / SWINGY ice. The HUD'],
-      ['', 'shows friction and curl multipliers; read them before throwing.'],
+      ['Ice', 'KEEN / TRUE / HEAVY / SWINGY, re-rolled each end and restart;'],
+      ['', 'the HUD shows friction and curl multipliers. Read before throwing.'],
       ['Weight', 'Hold mouse or SPACE, release at the weight you called.'],
       ['Sweep', 'Hold while your stone runs: it carries farther, holds its line,'],
       ['', 'and kicks up ice chips. A/D picks in-turn or out-turn.'],
+      ['Impact', 'Hard hits throw shockwaves, ice spray and a camera shudder;'],
+      ['', 'light taps just kiss. The clack tells you how firm it was.'],
       ['Scoring', 'Only the closest stone’s team scores, one per stone nearer'],
-      ['', 'than the opponent’s best. Blank ends keep the hammer.'],
-      ['Replay', 'V or REPLAY replays the last delivery. Esc returns to menu.'],
-      ['Keys', '1–4 shot calls · P pause · M mute · R restart · H help'],
+      ['', 'than the opponent’s best.'],
+      ['Keys', '1–4 shot calls · V replay · P pause · M mute · R restart · H help'],
     ];
     rows.forEach(([head, text], i) => {
-      const y = 192 + i * 31;
+      const y = 186 + i * 24;
       label(g, head, 326, y, '#7fe3f0', 15, 'left', 800);
       label(g, text, 440, y, INK, 15, 'left', 550);
     });

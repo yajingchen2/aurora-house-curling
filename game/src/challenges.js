@@ -2,7 +2,7 @@
 // player 1–2 Ember stones, and grades the result 0–3 stars from where the
 // stones actually finish — no scripted outcomes.
 
-import { HOUSE } from './config.js';
+import { HOUSE, ICE_CONDITIONS, SHEET } from './config.js';
 import { distanceToButton, isInHouse } from './physics.js';
 import { countingStones } from './ai.js';
 
@@ -150,4 +150,26 @@ export const CHALLENGES = [
 
 export function challengeById(id) {
   return CHALLENGES.find((c) => c.id === id) || CHALLENGES[0];
+}
+
+// A fresh layout for every attempt: the preset stones shift together by up
+// to 7px with up to 3.5px of individual jitter (so their relative geometry
+// — the thing the puzzle is about — survives), and the ice condition and
+// aurora ribbons are re-rolled. The cold ribbon always comes first so the
+// hints stay true. Search-verified: 3 stars stay reachable on every
+// challenge across many layouts (the aim preview reads the same ice).
+export function rollChallengeLayout(def, rng) {
+  const shiftX = (rng() * 2 - 1) * 7;
+  const shiftY = (rng() * 2 - 1) * 7;
+  const offsets = def.setup.map(([team, dx, dy]) => [
+    team,
+    dx + shiftX + (rng() * 2 - 1) * 3.5,
+    dy + shiftY + (rng() * 2 - 1) * 3.5,
+  ]);
+  const condition = ICE_CONDITIONS[Math.floor(rng() * ICE_CONDITIONS.length)];
+  const ribbons = [
+    { kind: 'cold', x: 465 + rng() * 95, y: SHEET.centerY, w: 76 + rng() * 36, angle: (rng() - 0.5) * 0.5 },
+    { kind: 'warm', x: 655 + rng() * 85, y: SHEET.centerY, w: 54 + rng() * 30, angle: (rng() - 0.5) * 0.5 },
+  ];
+  return { offsets, condition, ribbons };
 }

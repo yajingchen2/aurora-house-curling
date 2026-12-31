@@ -1,4 +1,4 @@
-# Aurora House Curling — ride the aurora ribbons: 6 shot challenges, 3 modes, living northern ice
+# Aurora House Curling — ride the aurora ribbons: coin-toss hammer, fresh ice every restart, impact shockwaves
 
 [![make.fun competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![make.fun rank](https://make.fun/badge/best-curling-game-20261228-2125/yajingchen2/aurora-house-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
@@ -18,30 +18,42 @@ the same ice, so the bend is readable skill, never luck.
 - **Match** — Ember vs **Sigrid Frost**, the Glacier AI skip: a patient
   guard-builder who hides her shot stone, punishes loose draws, and has
   something to say between ends. CLUB (friendly) or PRO (sharp) difficulty,
-  2, 4 or 6 ends, 6 stones per side, hammer rules, blank ends keep the hammer.
+  2, 4 or 6 ends, 6 stones per side. A **coin toss** opens every match: the
+  winner holds the hammer and throws last, so the other side throws first —
+  it is a fair 50/50, never fixed to the opponent. After that the real
+  hammer rules apply: scoring hands the hammer over, blank ends keep it.
 - **Challenge** — 6 preset shot puzzles, each graded 0–3 stars from where the
-  stones actually finish (18 stars in total, progress saved locally):
+  stones actually finish (18 stars in total, progress saved locally). Every
+  attempt re-rolls the layout: preset stones jitter a few pixels and the ice
+  and ribbons change, so a retry is a new read, not a memorised throw:
   1. *Draw to the Button* — one stone, empty house, land on the pin.
   2. *Take Out the Shot Stone* — remove Glacier's counter; stay in for more stars.
   3. *Guard the House* — park a guard in the gold zone in front of your shot stone.
   4. *Double Takeout* — remove both Glacier stones with one delivery.
   5. *Freeze to the Shot Stone* — stop touching her stone without moving it.
   6. *Steal the End* — Glacier counts 2 and holds the hammer; two stones to steal.
-- **2P Local** — two players, one sheet, hot-seat turns with full scoring and
-  hammer rules.
+- **2P Local** — two players, one sheet, hot-seat turns with full scoring, a
+  coin toss for the hammer (shown as P1/P2) and the same hammer rules.
 
 ## Living ice and tactics
 
 - Each end rolls an ice condition — **Keen** (fast, late curl), **True**,
   **Heavy** (slow, frosty) or **Swingy** (big late curl) — shown on the HUD
   with its exact friction/curl multipliers, next to the ribbon readout.
+  **Every restart is a fresh sheet**: new ice, new ribbon positions, a new
+  coin toss and new AI choices (a `?seed=` URL instead gives a deterministic
+  seed-plus-restart sequence for reproducible scenes).
 - The tactical panel shows who is counting, the skip's suggested shot call,
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and
   out-turn, and a weight meter with named zones guide every delivery.
 - Sweeping carries the stone farther and holds its line, kicking up ice
-  chips; collisions throw granite sparks; scored ends burst into aurora
-  confetti. The camera leans gently toward the running stone.
+  chips. Collisions land with weight: a light tap is a small kiss of sparks,
+  a firm takeout throws an expanding **shockwave ring**, a contact flash, a
+  spray of ice chips, both stones flashing and popping, a short camera
+  shudder and a layered granite clack (ping + ice spray + low thump) — all
+  scaled by impact speed. Scored ends burst into aurora confetti, and the
+  camera leans gently toward the running stone.
 - **Replay**: press `V` or the REPLAY button to watch the last delivery again.
 - **Career**: match record (W–L–D), takeouts, challenge stars and five
   achievement badges persist in `localStorage` (fully failure-tolerant —

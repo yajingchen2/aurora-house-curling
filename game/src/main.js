@@ -4,6 +4,9 @@
 // Every end the northern ice changes: a rolled ice condition plus 1–2
 // aurora ribbons — visible bands that really change friction and curl for
 // any stone crossing them. The aim preview simulates the same ice.
+// A coin toss decides the hammer at match start (the hammer throws last,
+// so the other side opens), and every restart re-rolls the ice, the toss
+// and the challenge layout — fresh ice, never the same sheet twice.
 
 import {
   DIFFICULTIES, HACK, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
@@ -11,7 +14,7 @@ import {
 } from './config.js';
 import { makeStone, predictPath, speedOf, stepStones } from './physics.js';
 import { chooseShot, countingStones, planDelivery } from './ai.js';
-import { CHALLENGES, challengeById } from './challenges.js';
+import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js';
 import { Renderer } from './render.js';
 import { RinkAudio } from './audio.js';
 
@@ -24,7 +27,14 @@ const statusLine = document.getElementById('status');
 
 const params = new URLSearchParams(location.search);
 const shotScene = params.get('shot');
-const seed = Number(params.get('seed') || 7);
+// Without ?seed= every restart draws a fresh random seed, so the ice, the
+// aurora ribbons, the coin toss and the AI's choices all change. With
+// ?seed= the sequence is deterministic (seed + restart serial), so staged
+// scenes and bug reports stay reproducible while restarts still vary.
+const seedParam = params.get('seed');
+const hasSeed = seedParam !== null && seedParam !== '';
+const seed = Number(seedParam || 7);
+const freshSeed = () => (Math.floor(Math.random() * 4294967296) >>> 0) || 1;
 
 // ---- career record, kept locally; every access is failure-tolerant --------
 const CAREER_KEY = 'aurora-house-career-v1';
@@ -46,7 +56,8 @@ function saveCareer(career) {
 
 class Game {
   constructor() {
-    this.rng = makeRng(seed * 1000 + 17);
+    this.restartSerial = 0;
+    this.rng = makeRng(hasSeed ? seed * 1000 + 17 : freshSeed());
     this.phase = 'title';
     this.time = 0;
     this.mode = 'match';
@@ -77,6 +88,21 @@ class Game {
     return [TEAMS[0].name, TEAMS[1].name];
   }
 
+  // Title-case name for banners: "Ember", or "Ember · P1" in 2P.
+  displayName(team) {
+    if (this.mode === '2p') return ['Ember · P1', 'Glacier · P2'][team];
+    return ['Ember', 'Glacier'][team];
+  }
+
+  // Re-seed before every fresh start so a restart is never a replay of the
+  // same sheet: new ice, new ribbons, new coin toss, new AI choices.
+  reseed() {
+    this.restartSerial++;
+    this.rng = hasSeed
+      ? makeRng(seed * 1000 + 17 + this.restartSerial * 7919)
+      : makeRng(freshSeed());
+  }
+
   resetMatch() {
     this.end = 1;
     this.scores = [];
@@ -85,9 +111,12 @@ class Game {
     this.stones = [];
     this.thrown = [0, 0];
     this.turnTeam = 1;
+    this.coinToss = null;
     this.trails = [];
     this.sparks = [];
     this.particles = [];
+    this.impacts = [];
+    this.shakeAmp = 0;
     this.banner = null;
     this.sliding = null;
     this.endResult = null;
@@ -157,11 +186,17 @@ class Game {
     const ends = this.endsTotal;
     const difficulty = this.difficultyKey;
     const mode = this.mode === 'challenge' ? 'match' : this.mode;
+    this.reseed();
     this.resetMatch();
     this.endsTotal = ends;
     this.difficultyKey = difficulty;
     this.mode = mode;
     this.challenge = null;
+    // Coin toss for the hammer: the winner throws the last stone of each
+    // end, so the other side throws first. It is a fair 50/50 every match
+    // (and every restart) — never fixed to one side.
+    this.hammer = this.rng() < 0.5 ? 0 : 1;
+    this.coinToss = { hammer: this.hammer, first: 1 - this.hammer };
     this.startEnd();
   }
 
@@ -170,14 +205,23 @@ class Game {
     this.thrown = [0, 0];
     this.trails = [];
     this.sparks = [];
+    this.impacts = [];
+    this.shakeAmp = 0;
     this.sliding = null;
     this.lastReplay = null;
     this.rollIce();
     this.rivalLine = this.mode === 'match'
       ? RIVAL.lines.start[(this.end - 1) % RIVAL.lines.start.length]
       : '';
-    this.showBanner(`END ${this.end}`,
-      `${this.iceSummary()} — ${TEAMS[this.hammer].name} has the hammer`, this.hammer);
+    if (this.end === 1 && this.coinToss) {
+      const sub = `${this.displayName(this.hammer)} wins hammer — ${this.displayName(1 - this.hammer)} throws first`;
+      this.showBanner('COIN TOSS', sub, this.hammer);
+      this.banner.life = 3.6;
+      announce(`Coin toss: ${sub}. ${this.iceSummary()}.`);
+    } else {
+      this.showBanner(`END ${this.end}`,
+        `${this.iceSummary()} — ${this.displayName(this.hammer)} has the hammer`, this.hammer);
+    }
     this.nextTurn();
   }
 
@@ -186,9 +230,15 @@ class Game {
     this.mode = 'challenge';
     this.menuMode = 'challenge';
     this.selectedChallenge = def.id;
+    this.reseed();
     this.resetMatch();
     this.challenge = { def, shotsUsed: 0, result: null, mine: [] };
-    this.stones = def.setup.map(([team, dx, dy]) => {
+    // Fresh layout on every attempt: preset stones jitter a few pixels and
+    // the ice/ribbons re-roll, so a retry is a new read, not a memorised
+    // throw. (Draw to the Button has no preset stones — there the fresh
+    // ice and ribbons are the change.)
+    const layout = rollChallengeLayout(def, this.rng);
+    this.stones = layout.offsets.map(([team, dx, dy]) => {
       const s = placed(team, HOUSE.x + dx, HOUSE.y + dy);
       if (team === 1 && ['takeout-shot', 'double-takeout', 'freeze'].includes(def.id)) {
         s.challengeTarget = true;
@@ -197,11 +247,7 @@ class Game {
     });
     this.thrown = [0, 0];
     this.hammer = 1;
-    const idx = CHALLENGES.indexOf(def);
-    this.setIce(ICE_CONDITIONS[idx % 2 === 0 ? 1 : 0], [
-      { kind: 'cold', x: 500 + idx * 22, y: SHEET.centerY, w: 92, angle: 0.22 },
-      { kind: 'warm', x: 676 - idx * 8, y: SHEET.centerY, w: 64, angle: -0.16 },
-    ]);
+    this.setIce(layout.condition, layout.ribbons);
     this.turnTeam = 0;
     this.aim.call = def.call;
     this.beginAim();
@@ -437,6 +483,54 @@ class Game {
     }
   }
 
+  // Granite on granite, scaled by closing speed: a light tap is a small
+  // kiss of sparks, a firm takeout throws a shockwave ring, a contact
+  // flash, a spray of ice chips and a short camera shudder. Both stones
+  // flash and pop elastically so the eye catches who hit whom.
+  registerImpact(e, team) {
+    const strength = clamp(e.impact / 280, 0, 1);
+    const x = (e.a.x + e.b.x) / 2;
+    const y = (e.a.y + e.b.y) / 2;
+    this.impacts.push({
+      x, y, age: 0, life: 0.5 + 0.4 * strength, strength,
+      colour: TEAMS[team].accent,
+    });
+    if (this.impacts.length > 6) this.impacts.splice(0, this.impacts.length - 6);
+    for (const s of [e.a, e.b]) {
+      s.flash = Math.max(s.flash || 0, 0.3 + 0.7 * strength);
+      s.pop = Math.max(s.pop || 0, strength);
+      s.popAge = 0;
+    }
+    // Heavy hits shudder the camera a few pixels; light taps barely stir it.
+    this.shakeAmp = Math.max(this.shakeAmp, Math.pow(strength, 1.5) * 7);
+    const sparks = Math.round(7 + strength * 48);
+    for (let i = 0; i < sparks; i++) {
+      const a = this.rng() * Math.PI * 2;
+      const v = 35 + this.rng() * (70 + e.impact * 1.15);
+      this.sparks.push({
+        x, y,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        life: 0.45 + this.rng() * (0.4 + 0.5 * strength),
+        colour: i % 4 === 0 ? '#ffd97a' : i % 4 === 1 ? TEAMS[team].accent : '#ffffff',
+        size: 1.5 + this.rng() * (1.6 + 1.8 * strength),
+      });
+    }
+    if (this.sparks.length > 280) this.sparks.splice(0, this.sparks.length - 280);
+    const chips = Math.round(strength * 16);
+    for (let i = 0; i < chips; i++) {
+      const a = this.rng() * Math.PI * 2;
+      const v = 30 + this.rng() * (50 + e.impact * 0.55);
+      this.particles.push({
+        x, y,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40,
+        life: 0.5 + this.rng() * 0.6, maxLife: 1.1,
+        colour: i % 3 ? '#eaf7ff' : '#bfe6f5',
+        size: 2 + this.rng() * 3, gravity: 170,
+      });
+    }
+    if (this.particles.length > 340) this.particles.splice(0, this.particles.length - 340);
+  }
+
   // ---- replay ---------------------------------------------------------------
   startReplay() {
     if (!this.lastReplay || this.phase === 'sliding' || this.phase === 'replay') return;
@@ -495,12 +589,23 @@ class Game {
     for (const t of this.trails) t.life -= dt;
     this.trails = this.trails.filter((t) => t.life > 0);
     for (const s of this.sparks) {
-      s.life -= dt * 2.2;
+      s.life -= dt * 1.6;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      s.vx *= 0.92; s.vy *= 0.92;
+      s.vx *= 0.90; s.vy *= 0.90;
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
+    for (const im of this.impacts) im.age += dt;
+    this.impacts = this.impacts.filter((im) => im.age < im.life);
+    this.shakeAmp *= Math.exp(-dt * 6.5);
+    if (this.shakeAmp < 0.02) this.shakeAmp = 0;
+    for (const s of this.stones) {
+      if (s.flash) s.flash = Math.max(0, s.flash - dt * 2.6);
+      if (s.pop) {
+        s.popAge = (s.popAge || 0) + dt;
+        if (s.popAge > 0.45) s.pop = 0;
+      }
+    }
     for (const p of this.particles) {
       p.life -= dt;
       p.x += p.vx * dt;
@@ -564,6 +669,7 @@ class Game {
       const events = stepStones(this.stones, dt, this.sliding.sweeping, stone, this.ice.env);
       for (const e of events) {
         audio.clack(e.impact);
+        this.registerImpact(e, team);
         if (e.impact > 46) {
           this.showBanner('TAKEOUT!', 'Granite on granite — that stone is gone.', team);
           this.banner.life = 1.5;
@@ -571,18 +677,6 @@ class Game {
             this.career.takeouts++;
             saveCareer(this.career);
           }
-        }
-        const n = Math.min(26, 8 + Math.round(e.impact / 9));
-        for (let i = 0; i < n; i++) {
-          const a = this.rng() * Math.PI * 2;
-          const v = 30 + this.rng() * (60 + e.impact * 0.5);
-          this.sparks.push({
-            x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2,
-            vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-            life: 0.5 + this.rng() * 0.5,
-            colour: i % 3 ? '#ffffff' : TEAMS[team].accent,
-            size: 1.6 + this.rng() * 2.2,
-          });
         }
       }
       this.sliding.trailClock -= dt;
@@ -637,9 +731,9 @@ class Game {
     const list = [];
     if (this.phase === 'title') {
       const cards = [
-        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: 'Ember vs Sigrid Frost', detail: 'Full game vs the Glacier AI skip · hammer, guards, takeouts' },
-        { id: 'mode-challenge', mode: 'challenge', title: 'CHALLENGE', sub: '6 shot puzzles', detail: 'Draw, freeze, double takeout, steal — earn up to 18 stars' },
-        { id: 'mode-2p', mode: '2p', title: '2P LOCAL', sub: 'Two players, one sheet', detail: 'Hot-seat duel · full scoring and hammer rules' },
+        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: 'Ember vs Sigrid Frost', detail: 'Coin toss for hammer · guards, takeouts · fresh ice every restart' },
+        { id: 'mode-challenge', mode: 'challenge', title: 'CHALLENGE', sub: '6 shot puzzles', detail: 'Draw, freeze, double takeout, steal — fresh layout on every retry' },
+        { id: 'mode-2p', mode: '2p', title: '2P LOCAL', sub: 'Two players, one sheet', detail: 'Hot-seat duel · coin-toss hammer · full scoring rules' },
       ];
       cards.forEach((c, i) => {
         list.push({
@@ -795,6 +889,9 @@ class Game {
       trails: this.trails,
       sparks: this.sparks,
       particles: this.particles,
+      impacts: this.impacts,
+      shakeAmp: this.shakeAmp,
+      coinToss: this.coinToss,
       banner: this.banner,
       endResult: this.endResult,
       instruction: this.instruction,
@@ -844,6 +941,11 @@ class Game {
     if (scene === 'challenge') {
       this.career = stagedCareer;
       this.startChallenge('double-takeout');
+      // Deterministic with ?seed=: skip a heavy-ice layout, where the
+      // staged double's shooter always deflects off the sheet.
+      for (let i = 0; i < 8 && this.ice.condition.id === 'heavy'; i++) {
+        this.startChallenge('double-takeout');
+      }
       this.banner = null;
       let best = null;
       for (const bx of [HOUSE.x - 150, HOUSE.x - 100, HOUSE.x - 34]) {
@@ -866,6 +968,7 @@ class Game {
             const score = targetsOut * 100
               + (pc.team === 0 ? pc.count * 25 : 0)
               + (shooterHome ? 18 : 0)
+              - Math.hypot(stop.x - HOUSE.x, stop.y - HOUSE.y) * 0.08
               - Math.abs(charge - 0.79) * 14
               - Math.abs(by - HOUSE.y) * 0.02;
             if (!best || score > best.score) best = { score, bx, by, charge, spin: this.aim.spin };
@@ -944,6 +1047,14 @@ class Game {
       this.sliding = { stone: runner, team: 0, sweeping: false };
       this.trails = trailBehind(runner, 16, false);
       this.sparks = sparksAt(HOUSE.x - 120, HOUSE.y - 44, this.rng);
+      // Frozen mid-impact: shockwave, contact flash and stone pop on show.
+      this.impacts = [{
+        x: HOUSE.x - 120, y: HOUSE.y - 44, age: 0.14, life: 0.9,
+        strength: 0.92, colour: TEAMS[0].accent,
+      }];
+      runner.flash = 0.85; runner.pop = 0.9; runner.popAge = 0.05;
+      this.stones[0].flash = 0.7; this.stones[0].pop = 0.75; this.stones[0].popAge = 0.05;
+      this.shakeAmp = 3.5;
       this.banner = { title: 'TAKEOUT!', sub: 'Granite on granite — that stone is gone.', team: 0, life: 2 };
       this.instruction = 'Ember stone running…';
       this.camera = { scale: 1.045, x: 820, y: 420 };
@@ -1002,12 +1113,15 @@ function trailBehind(stone, count, brushed) {
 }
 
 function sparksAt(x, y, rng) {
-  return Array.from({ length: 26 }, () => {
+  return Array.from({ length: 52 }, (_, i) => {
     const a = rng() * Math.PI * 2;
-    const v = 26 + rng() * 110;
+    const v = 40 + rng() * 300;
     return {
-      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      life: 0.4 + rng() * 0.6, colour: '#ffffff', size: 2.4,
+      x: x + Math.cos(a) * v * 0.09, y: y + Math.sin(a) * v * 0.09,
+      vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+      life: 0.5 + rng() * 0.7,
+      colour: i % 4 === 0 ? '#ffd97a' : i % 4 === 1 ? '#ffb454' : '#ffffff',
+      size: 1.8 + rng() * 2.6,
     };
   });
 }
