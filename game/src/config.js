@@ -86,6 +86,54 @@ export function makeRng(seed) {
   };
 }
 
+// The Glacier rival skip: a patient guard-builder who talks between ends.
+export const RIVAL = {
+  name: 'SIGRID FROST',
+  title: 'Glacier skip',
+  style: 'Patient guard-builder. Hides her shot stone, punishes loose draws.',
+  lines: {
+    start: [
+      'Sigrid Frost: “The ice remembers every lazy stone.”',
+      'Sigrid Frost: “Build your guard. I will build mine taller.”',
+      'Sigrid Frost: “Northern ice rewards patience, Ember.”',
+    ],
+    glacierScores: [
+      'Sigrid Frost: “There. Quiet, patient, counted.”',
+      'Sigrid Frost: “You chased the button. I owned the house.”',
+    ],
+    emberScores: [
+      'Sigrid Frost: “Hmph. The aurora favours you — this end.”',
+      'Sigrid Frost: “Take it. I keep the hammer and my temper.”',
+    ],
+    blank: ['Sigrid Frost: “A blank end. Nobody blinks first.”'],
+  },
+};
+
+// Ice conditions, rolled fresh each end. friction/curl multipliers feed the
+// physics directly and are shown on the HUD, so reading the ice is a skill.
+export const ICE_CONDITIONS = [
+  { id: 'keen', label: 'KEEN ICE', friction: 0.87, curl: 1.16, note: 'fast sheet, stones run long and curl late' },
+  { id: 'standard', label: 'TRUE ICE', friction: 1.0, curl: 1.0, note: 'honest championship ice' },
+  { id: 'heavy', label: 'HEAVY ICE', friction: 1.15, curl: 0.84, note: 'slow, frosty — throw firmer, expect less curl' },
+  { id: 'swingy', label: 'SWINGY ICE', friction: 0.96, curl: 1.36, note: 'big late curl — aim well off the broom line' },
+];
+
+// Aurora ribbons: bands of charged ice that settle on the sheet each end.
+// A stone crossing one feels its friction and curl change for real — the
+// aim preview simulates the same bands, so the bend is readable, not random.
+export const RIBBON_KINDS = {
+  cold: {
+    id: 'cold', label: 'COLD RIBBON', friction: 0.70, curl: 1.45,
+    note: 'polished by the cold — runs long, curls hard',
+    colours: ['rgba(64,224,178,', 'rgba(84,200,255,'],
+  },
+  warm: {
+    id: 'warm', label: 'WARM RIBBON', friction: 1.32, curl: 0.55,
+    note: 'soft, grippy ice — stones check up and straighten',
+    colours: ['rgba(190,120,255,', 'rgba(255,120,190,'],
+  },
+};
+
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);

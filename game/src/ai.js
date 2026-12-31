@@ -74,14 +74,14 @@ export function chooseShot(stones, team, stonesLeft, hammerTeam, rng) {
 
 // Turn a called shot into a delivery: aim point (the broom), release speed
 // and turn, with the difficulty's errors folded in.
-export function planDelivery(shot, difficulty, rng) {
+export function planDelivery(shot, difficulty, rng, env = { friction: 1, curl: 1 }) {
   const spin = shot.y >= HOUSE.y ? -0.85 : 0.85; // curl back toward the middle
   const distance = Math.hypot(shot.x - HACK.x, shot.y - HACK.y);
-  const drift = expectedCurlDrift(spin, distance);
+  const drift = expectedCurlDrift(spin, distance, env.curl);
   const aimX = shot.x;
   const aimY = shot.y - drift + (rng() - 0.5) * 2 * difficulty.aiAimError;
   const angle = Math.atan2(aimY - HACK.y, aimX - HACK.x);
-  const speed = speedForDistance(distance, shot.arrival) *
+  const speed = speedForDistance(distance, shot.arrival, env.friction) *
     (1 + (rng() - 0.5) * 2 * difficulty.aiWeightError);
   return {
     angle,
