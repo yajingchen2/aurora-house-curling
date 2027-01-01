@@ -6,11 +6,11 @@
 import {
   BACK_LINE_X, CENTER_LINE_Y, FP_BOX, HACK, HOG_LINE_X, HOUSE, RIBBON_KINDS, RIVAL,
   SHEET, STONE_RADIUS, TEAMS, TEE_LINE_X, VIEW, WEIGHT_CALLS, clamp, makeRng,
-} from './config.js?v=20270102-fp1';
-import { countingStones } from './ai.js?v=20270102-fp1';
-import { t as t_, dataText } from './i18n.js?v=20270102-fp1';
-import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-fp1';
-import { distanceToButton } from './physics.js?v=20270102-fp1';
+} from './config.js?v=20270102-fp2';
+import { countingStones } from './ai.js?v=20270102-fp2';
+import { t as t_, dataText } from './i18n.js?v=20270102-fp2';
+import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-fp2';
+import { distanceToButton } from './physics.js?v=20270102-fp2';
 const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
 const INK = '#eef7ff';
 const DIM = '#a8cdea';
@@ -499,86 +499,51 @@ export class Renderer {
     g.fill();
     label(g, t_(state.lang, spin >= 0 ? 'inTurn' : 'outTurn'), HACK.x, HACK.y + 54, '#2a5d96', 11, 'center', 700);
     g.restore();
-    if (!state.fpCam?.open) {
-      // Discoverability: the thrower is clickable — first-person cam.
-      const pulse = 0.55 + Math.sin(state.time * 3.2) * 0.3;
-      g.save();
-      g.beginPath();
-      g.arc(HACK.x - 40, HACK.y + 2, 52 + Math.sin(state.time * 3.2) * 3, 0, Math.PI * 2);
-      g.strokeStyle = `rgba(255,138,42,${pulse})`;
-      g.lineWidth = 2.6;
-      g.setLineDash([7, 6]);
-      g.stroke();
-      g.setLineDash([]);
-      const hint = t_(state.lang, 'fpHint');
-      g.font = `700 12px ${FONT}`;
-      const w = g.measureText(hint).width + 22;
-      roundRect(g, HACK.x - 40 - w / 2, HACK.y + 66, w, 24, 12);
-      g.fillStyle = 'rgba(14,42,82,0.88)';
-      g.fill();
-      g.strokeStyle = 'rgba(255,138,42,0.75)';
-      g.lineWidth = 1.4;
-      g.stroke();
-      label(g, hint, HACK.x - 40, HACK.y + 82, '#ffc79a', 12, 'center', 700);
-      g.restore();
-    }
   }
-  // First-person delivery cam: a picture-in-picture box (top-left) that
-  // rides the delivery in pseudo-3D — hand on the handle while aiming,
-  // charge pull-back, release, then chasing the stone down the sheet with
-  // the house growing ahead and brooms sweeping in from both sides.
-  // Clicking the thrower toggles it; clicking the box closes it. View only.
+  // Sweeper first-person cam: a small picture-in-picture box (top-left)
+  // that pops up by itself the moment a stone is released. You are the
+  // sweeper running beside it — both brooms scrubbing in the foreground,
+  // the stone ahead on the ice, the sheet in perspective toward the
+  // house. Holding to sweep makes the brooms work harder; letting go
+  // leaves them idling alongside. Fades out after the stone stops.
   drawFirstPerson(g, state) {
     const fp = state.fpCam;
     if (!fp?.open) return;
-    if (!['aim', 'charge', 'aiAim', 'sliding'].includes(state.phase)) return;
+    const lingering = fp.linger && state.time < fp.lingerUntil && state.phase !== 'sliding';
+    if (state.phase !== 'sliding' && !lingering) return;
     const { x: bx, y: by, w: bw, h: bh } = FP_BOX;
     const cx = bx + bw / 2;
-    const horizon = by + 66;
-    const lingering = fp.linger && state.time < fp.lingerUntil && state.phase !== 'sliding';
+    const horizon = by + 48;
     let team = state.turnTeam;
-    let focus = { x: HACK.x, y: HACK.y };
-    let heading = fp.heading || 0;
-    let charge = 0;
+    let focusStone = null;
     let sweeping = false;
     let sweepPower = 0;
-    let focusStone = null;
     if (lingering) {
       team = fp.linger.team;
-      focus = { x: fp.linger.x, y: fp.linger.y };
-      heading = fp.linger.heading;
-      focusStone = state.stones.find((s) => Math.abs(s.x - focus.x) < 1 && Math.abs(s.y - focus.y) < 1) || null;
-    } else if (state.phase === 'sliding' && state.sliding) {
+      focusStone = state.stones.find((s) => Math.abs(s.x - fp.linger.x) < 1
+        && Math.abs(s.y - fp.linger.y) < 1) || { x: fp.linger.x, y: fp.linger.y, angle: 0 };
+    } else {
       team = state.sliding.team;
       focusStone = state.sliding.stone;
-      focus = focusStone;
-      heading = fp.heading;
       sweeping = state.sliding.sweeping;
       sweepPower = state.sliding.sweepPower || 0;
-    } else if (state.phase === 'aiAim') {
-      team = 1;
-      const broom = state.aiBroom || HOUSE;
-      heading = Math.atan2(broom.y - HACK.y, broom.x - HACK.x) * 0.55;
-    } else {
-      const broom = state.aim.broom;
-      heading = Math.atan2(broom.y - HACK.y, broom.x - HACK.x) * 0.55;
-      charge = state.aim.charging ? state.aim.charge : 0;
     }
     const teamCol = TEAMS[team];
+    const heading = lingering ? fp.linger.heading : fp.heading;
     const dirX = Math.cos(heading);
     const dirY = Math.sin(heading);
-    const back = 152 + charge * 34;
-    const camX = focus.x - dirX * back;
-    const camY = focus.y - dirY * back;
-    // Ground-plane projection: forward/side in world px -> box px.
+    // Camera runs just behind-left of the stone, like a sweeper would.
+    const back = 86;
+    const camX = focusStone.x - dirX * back + dirY * 26;
+    const camY = focusStone.y - dirY * back - dirX * 26;
     const project = (wx, wy) => {
       const rx = wx - camX;
       const ry = wy - camY;
       const fwd = rx * dirX + ry * dirY;
       const side = -rx * dirY + ry * dirX;
       const d = Math.max(20, fwd + 55);
-      const s = 340 / d;
-      return { x: cx + side * s * 0.92, y: horizon + 54 * s, s, fwd };
+      const s = 300 / d;
+      return { x: cx + side * s * 0.92, y: horizon + 40 * s, s, fwd };
     };
     const poly = (pts, fill) => {
       g.beginPath();
@@ -601,49 +566,54 @@ export class Renderer {
       g.lineTo(b.x, b.y);
       g.stroke();
     };
-
+    // Pop-in: scale up from the top-left corner over ~0.18s.
+    const pop = clamp((state.time - fp.releasedAt) / 0.18, 0, 1);
+    const popScale = 0.72 + 0.28 * (1 - (1 - pop) * (1 - pop));
     g.save();
+    g.translate(bx, by);
+    g.scale(popScale, popScale);
+    g.translate(-bx, -by);
     g.shadowColor = 'rgba(4,16,38,0.55)';
-    g.shadowBlur = 18;
-    g.shadowOffsetY = 6;
-    roundRect(g, bx, by, bw, bh, 14);
+    g.shadowBlur = 14;
+    g.shadowOffsetY = 5;
+    roundRect(g, bx, by, bw, bh, 11);
     g.fillStyle = '#0e2a52';
     g.fill();
     g.shadowBlur = 0;
     g.shadowOffsetY = 0;
-    roundRect(g, bx, by, bw, bh, 14);
+    roundRect(g, bx, by, bw, bh, 11);
     g.clip();
 
-    // Arena sky, aurora and the stands silhouette at the horizon.
-    const sky = g.createLinearGradient(0, by, 0, horizon + 10);
+    // Arena sky, aurora, stands silhouette at the horizon.
+    const sky = g.createLinearGradient(0, by, 0, horizon + 8);
     sky.addColorStop(0, '#0a2148');
     sky.addColorStop(1, '#1c4d8a');
     g.fillStyle = sky;
-    g.fillRect(bx, by, bw, horizon + 12 - by);
+    g.fillRect(bx, by, bw, horizon + 10 - by);
     for (let i = 0; i < 3; i++) {
       g.beginPath();
-      for (let px = bx - 10; px <= bx + bw + 10; px += 16) {
-        const py = by + 34 + i * 11 + Math.sin(px / 62 + state.time * 0.5 + i * 1.6) * 6;
-        if (px === bx - 10) g.moveTo(px, py); else g.lineTo(px, py);
+      for (let px = bx - 8; px <= bx + bw + 8; px += 12) {
+        const py = by + 24 + i * 8 + Math.sin(px / 46 + state.time * 0.5 + i * 1.6) * 4;
+        if (px === bx - 8) g.moveTo(px, py); else g.lineTo(px, py);
       }
       g.strokeStyle = ['rgba(64,220,190,0.35)', 'rgba(84,170,255,0.30)', 'rgba(255,138,42,0.18)'][i];
-      g.lineWidth = 7 - i * 1.6;
+      g.lineWidth = 5 - i * 1.2;
       g.lineCap = 'round';
       g.stroke();
     }
     g.fillStyle = 'rgba(8,28,58,0.9)';
-    g.fillRect(bx, horizon - 16, bw, 18);
+    g.fillRect(bx, horizon - 11, bw, 13);
     const crowdRng = makeRng(777);
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 90; i++) {
       const px = bx + crowdRng() * bw;
-      const py = horizon - 14 + crowdRng() * 12;
+      const py = horizon - 9 + crowdRng() * 8;
       g.fillStyle = `rgba(${150 + crowdRng() * 90},${190 + crowdRng() * 50},255,${0.25 + crowdRng() * 0.4})`;
       g.beginPath();
-      g.arc(px, py, 1.5, 0, Math.PI * 2);
+      g.arc(px, py, 1.1, 0, Math.PI * 2);
       g.fill();
     }
 
-    // The sheet in perspective, then everything painted on it.
+    // The sheet in perspective, ribbons, lines, streaming texture.
     const edge = [];
     for (let x = SHEET.left; x <= SHEET.right; x += 82) edge.push([x, SHEET.top]);
     for (let x = SHEET.right; x >= SHEET.left; x -= 82) edge.push([x, SHEET.bottom]);
@@ -652,7 +622,6 @@ export class Renderer {
     iceGrad.addColorStop(0.45, '#eef7ff');
     iceGrad.addColorStop(1, '#d9edfd');
     poly(edge, iceGrad);
-    // Aurora ribbons crossing the sheet ahead.
     for (const r of state.ice.ribbons) {
       const kind = RIBBON_KINDS[r.kind];
       const cos = Math.cos(r.angle);
@@ -665,10 +634,9 @@ export class Renderer {
           `${kind.colours[0]}${alpha})`);
       }
     }
-    // Transverse ice texture: these stream past while the stone runs.
     g.lineCap = 'round';
     for (let x = 120; x <= SHEET.right; x += 80) {
-      seg(x, SHEET.top + 6, x, SHEET.bottom - 6, 'rgba(120,180,225,0.20)', 1.4);
+      seg(x, SHEET.top + 6, x, SHEET.bottom - 6, 'rgba(120,180,225,0.20)', 1.1);
     }
     for (let gx = 100; gx <= SHEET.right; gx += 46) {
       for (let gy = SHEET.top + 22; gy <= SHEET.bottom - 18; gy += 38) {
@@ -677,16 +645,16 @@ export class Renderer {
         if (q.fwd < 0 || q.fwd > 950 || q.x < bx || q.x > bx + bw || q.y > by + bh) continue;
         g.fillStyle = 'rgba(110,170,220,0.30)';
         g.beginPath();
-        g.arc(q.x, q.y, Math.max(0.7, q.s * 0.9), 0, Math.PI * 2);
+        g.arc(q.x, q.y, Math.max(0.6, q.s * 0.8), 0, Math.PI * 2);
         g.fill();
       }
     }
-    seg(SHEET.left, CENTER_LINE_Y, SHEET.right, CENTER_LINE_Y, 'rgba(14,42,82,0.35)', 1.6);
-    seg(HOG_LINE_X, SHEET.top, HOG_LINE_X, SHEET.bottom, 'rgba(226,59,59,0.8)', 3);
-    seg(TEE_LINE_X, SHEET.top, TEE_LINE_X, SHEET.bottom, 'rgba(14,42,82,0.4)', 1.6);
-    seg(BACK_LINE_X, SHEET.top, BACK_LINE_X, SHEET.bottom, 'rgba(14,42,82,0.55)', 2);
-    seg(SHEET.left, SHEET.top, SHEET.right, SHEET.top, 'rgba(20,80,160,0.65)', 3);
-    seg(SHEET.left, SHEET.bottom, SHEET.right, SHEET.bottom, 'rgba(20,80,160,0.65)', 3);
+    seg(SHEET.left, CENTER_LINE_Y, SHEET.right, CENTER_LINE_Y, 'rgba(14,42,82,0.35)', 1.2);
+    seg(HOG_LINE_X, SHEET.top, HOG_LINE_X, SHEET.bottom, 'rgba(226,59,59,0.8)', 2.2);
+    seg(TEE_LINE_X, SHEET.top, TEE_LINE_X, SHEET.bottom, 'rgba(14,42,82,0.4)', 1.2);
+    seg(BACK_LINE_X, SHEET.top, BACK_LINE_X, SHEET.bottom, 'rgba(14,42,82,0.55)', 1.6);
+    seg(SHEET.left, SHEET.top, SHEET.right, SHEET.top, 'rgba(20,80,160,0.65)', 2.2);
+    seg(SHEET.left, SHEET.bottom, SHEET.right, SHEET.bottom, 'rgba(20,80,160,0.65)', 2.2);
 
     // The house ahead, growing as the stone runs at it.
     const hp = project(HOUSE.x, HOUSE.y);
@@ -694,49 +662,14 @@ export class Renderer {
       const ringColours = ['#1450a0', '#f6fbff', '#e23b3b', '#f8fcff'];
       HOUSE.rings.forEach((r, i) => {
         g.beginPath();
-        g.ellipse(hp.x, hp.y, Math.max(2, r * hp.s * 0.92), Math.max(1, r * hp.s * 0.50), 0, 0, Math.PI * 2);
+        g.ellipse(hp.x, hp.y, Math.max(2, r * hp.s * 0.92), Math.max(1, r * hp.s * 0.40), 0, 0, Math.PI * 2);
         g.fillStyle = ringColours[i];
         g.fill();
       });
       g.beginPath();
-      g.ellipse(hp.x, hp.y, Math.max(1.2, 7 * hp.s * 0.92), Math.max(0.8, 7 * hp.s * 0.5), 0, 0, Math.PI * 2);
+      g.ellipse(hp.x, hp.y, Math.max(1, 7 * hp.s * 0.92), Math.max(0.7, 7 * hp.s * 0.5), 0, 0, Math.PI * 2);
       g.fillStyle = '#123763';
       g.fill();
-    }
-    // Aim preview, projected: the bend is visible from behind the stone.
-    if ((state.phase === 'aim' || state.phase === 'charge') && state.aim.predicted) {
-      g.save();
-      g.setLineDash([3, 6]);
-      g.strokeStyle = 'rgba(18,72,128,0.65)';
-      g.lineWidth = 2.2;
-      g.beginPath();
-      state.aim.predicted.points.forEach((p, i) => {
-        const q = project(p.x, p.y);
-        if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
-      });
-      g.stroke();
-      g.restore();
-    }
-    // The skip at the broom, far ahead, calling the line.
-    if (state.phase === 'aim' || state.phase === 'charge' || state.phase === 'aiAim') {
-      const broom = state.phase === 'aiAim' ? (state.aiBroom || HOUSE) : state.aim.broom;
-      const q = project(broom.x, broom.y);
-      if (q.fwd > 40) {
-        const hgt = clamp(46 * q.s, 6, 64);
-        g.strokeStyle = teamCol.handleDark;
-        g.lineWidth = Math.max(1.6, hgt * 0.09);
-        line(g, q.x, q.y, q.x, q.y - hgt * 0.72);
-        g.beginPath();
-        g.arc(q.x, q.y - hgt * 0.85, Math.max(1.8, hgt * 0.13), 0, Math.PI * 2);
-        g.fillStyle = '#f2c9a0';
-        g.fill();
-        g.strokeStyle = 'rgba(90,58,30,0.95)';
-        g.lineWidth = Math.max(1.2, hgt * 0.05);
-        line(g, q.x, q.y - hgt * 0.5, q.x - hgt * 0.3, q.y);
-        roundRect(g, q.x - hgt * 0.48, q.y - hgt * 0.07, hgt * 0.36, hgt * 0.09, 2);
-        g.fillStyle = teamCol.handle;
-        g.fill();
-      }
     }
     // Stones on the sheet, far to near; they sweep past the camera.
     const others = state.stones
@@ -745,82 +678,97 @@ export class Renderer {
       .filter(({ q }) => q.fwd > -26)
       .sort((a, b) => b.q.fwd - a.q.fwd);
     for (const { s, q } of others) this.drawFpStone(g, q, TEAMS[s.team], s.angle || 0);
-    if (focusStone && (state.phase === 'sliding' || lingering)) {
-      const q = project(focusStone.x, focusStone.y);
-      const speed = Math.hypot(focusStone.vx || 0, focusStone.vy || 0);
-      if (speed > 150) {
-        g.strokeStyle = 'rgba(255,255,255,0.5)';
-        g.lineWidth = 2;
-        for (const side of [-1, 1]) {
-          for (let i = 0; i < 3; i++) {
-            const yy = q.y - 6 + i * 12;
-            line(g, q.x + side * (34 + i * 16), yy, q.x + side * (74 + i * 22), yy + 7);
-          }
+    const q = project(focusStone.x, focusStone.y);
+    const speed = Math.hypot(focusStone.vx || 0, focusStone.vy || 0);
+    if (speed > 150) {
+      g.strokeStyle = 'rgba(255,255,255,0.5)';
+      g.lineWidth = 1.6;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const yy = q.y - 4 + i * 9;
+          line(g, q.x + side * (26 + i * 12), yy, q.x + side * (56 + i * 16), yy + 5);
         }
       }
-      this.drawFpStone(g, q, teamCol, focusStone.angle || 0, true);
     }
-    // Sweepers: brooms scrubbing in from both sides of the running stone.
-    if (sweeping && sweepPower > 0.04 && focusStone) {
-      const q = project(focusStone.x, focusStone.y);
-      for (const side of [-1, 1]) {
-        const scrub = Math.sin(state.time * 17 + side * 1.7) * 13 * sweepPower;
-        const headX = q.x + side * 44 + scrub;
-        const headY = q.y - 4 + Math.cos(state.time * 17 + side) * 4;
-        g.strokeStyle = 'rgba(90,58,30,0.95)';
-        g.lineWidth = 5;
-        g.lineCap = 'round';
-        line(g, bx + (side < 0 ? 6 : bw - 6), by + bh - 8, headX, headY);
-        g.save();
-        g.translate(headX, headY);
-        g.rotate(side * 0.35 + scrub * 0.006);
-        roundRect(g, -23, -7, 46, 14, 6);
-        g.fillStyle = teamCol.handle;
-        g.fill();
-        g.strokeStyle = 'rgba(255,255,255,0.9)';
-        g.lineWidth = 1.6;
-        g.stroke();
-        g.restore();
-        g.fillStyle = 'rgba(255,255,255,0.75)';
-        for (let i = 0; i < 5; i++) {
+    this.drawFpStone(g, q, teamCol, focusStone.angle || 0, true);
+
+    // Foreground: YOUR brooms. Two arms in from the bottom corners,
+    // heads scrubbing the ice just ahead of the stone. Sweeping = fast,
+    // wide, spray flying; not sweeping = carried low, bobbing as you run.
+    const effort = lingering ? 0 : (sweeping ? 0.35 + 0.65 * sweepPower : 0.16);
+    for (const side of [-1, 1]) {
+      const phase = state.time * (6 + effort * 15) + side * 1.9;
+      const scrub = Math.sin(phase) * (3 + effort * 11);
+      const bob = Math.abs(Math.sin(state.time * 7 + side)) * (1 - effort) * 3;
+      const headX = q.x + side * (40 - effort * 5) + scrub;
+      const headY = q.y + 15 - effort * 6 + Math.cos(phase) * (1 + effort * 3) - bob;
+      const handX = bx + (side < 0 ? 16 : bw - 16);
+      const handY = by + bh + 6;
+      // Sleeve/arm from the bottom corner to the grip.
+      g.strokeStyle = teamCol.handle;
+      g.lineWidth = 13;
+      g.lineCap = 'round';
+      line(g, handX, handY, handX + (headX - handX) * 0.42, handY + (headY - handY) * 0.42);
+      g.strokeStyle = teamCol.accent;
+      g.lineWidth = 4;
+      line(g, handX, handY - 5, handX + (headX - handX) * 0.36, handY + (headY - handY) * 0.36 - 4);
+      // Shaft + hand on the grip.
+      g.strokeStyle = 'rgba(90,58,30,0.95)';
+      g.lineWidth = 4.2;
+      line(g, handX + (headX - handX) * 0.30, handY + (headY - handY) * 0.30, headX, headY);
+      g.beginPath();
+      g.ellipse(handX + (headX - handX) * 0.34, handY + (headY - handY) * 0.34, 7.5, 5.5, side * 0.5, 0, Math.PI * 2);
+      g.fillStyle = '#f2c9a0';
+      g.fill();
+      // Broom head scrubbing the ice.
+      g.save();
+      g.translate(headX, headY);
+      g.rotate(side * 0.30 + scrub * 0.008);
+      roundRect(g, -19, -5.5, 38, 11, 5);
+      g.fillStyle = teamCol.handle;
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.lineWidth = 1.3;
+      g.stroke();
+      roundRect(g, -19, 3.5, 38, 3, 1.5);
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.fill();
+      g.restore();
+      // Ice spray while actually sweeping.
+      if (effort > 0.4) {
+        g.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let i = 0; i < 6; i++) {
+          const t = (state.time * 3 + i / 6 + side * 0.3) % 1;
           g.beginPath();
-          g.arc(headX + (i - 2) * 11 + scrub * 0.4, headY + 10 + (i % 2) * 5, 1.8, 0, Math.PI * 2);
+          g.arc(headX + (i - 2.5) * 7 + scrub * 0.5 - t * 12, headY + 7 + t * 9, 1.7 - t * 0.8, 0, Math.PI * 2);
           g.fill();
         }
+        // Scrubbed sheen trail behind the head.
+        g.strokeStyle = 'rgba(255,255,255,0.35)';
+        g.lineWidth = 5;
+        line(g, headX - 16, headY + 8, headX + 16, headY + 8);
       }
     }
-    // Hand on the handle while aiming/charging; it lets go on release.
-    const sinceRelease = state.time - fp.releasedAt;
-    if (state.phase === 'aim' || state.phase === 'charge' || state.phase === 'aiAim'
-      || (state.phase === 'sliding' && sinceRelease < 0.45)) {
-      const letting = state.phase === 'sliding' ? clamp(sinceRelease / 0.45, 0, 1) : 0;
-      this.drawFpHand(g, cx, by + bh, teamCol, charge, letting, state.time);
-    }
-    if (charge > 0.01) {
-      const bwBar = bw - 90;
-      roundRect(g, cx - bwBar / 2, by + bh - 14, bwBar, 7, 3.5);
-      g.fillStyle = 'rgba(10,32,68,0.55)';
-      g.fill();
-      roundRect(g, cx - bwBar / 2, by + bh - 14, bwBar * charge, 7, 3.5);
-      g.fillStyle = charge > 0.75 ? '#e23b3b' : ACCENT;
-      g.fill();
-    }
-    // Vignette + title bar with the close affordance.
+    // Vignette + small title bar.
     const vig = g.createRadialGradient(cx, by + bh / 2, bh * 0.42, cx, by + bh / 2, bw * 0.72);
     vig.addColorStop(0, 'rgba(6,20,44,0)');
-    vig.addColorStop(1, 'rgba(6,20,44,0.34)');
+    vig.addColorStop(1, 'rgba(6,20,44,0.30)');
     g.fillStyle = vig;
     g.fillRect(bx, by, bw, bh);
     g.fillStyle = 'rgba(8,28,58,0.82)';
-    g.fillRect(bx, by, bw, 27);
-    label(g, t_(state.lang, 'fpTitle'), bx + 13, by + 19, '#ffc79a', 13, 'left', 800);
-    label(g, state.teamNames[team], bx + bw - 34, by + 19, teamCol.accent, 12, 'right', 800);
-    label(g, '✕', bx + bw - 14, by + 19, INK, 14, 'center', 800);
+    g.fillRect(bx, by, bw, 20);
+    label(g, t_(state.lang, 'fpTitle'), bx + 9, by + 14, '#ffc79a', 10.5, 'left', 800);
+    label(g, state.teamNames[team], bx + bw - 9, by + 14, teamCol.accent, 10, 'right', 800);
     g.restore();
-    roundRect(g, bx, by, bw, bh, 14);
+    g.save();
+    g.translate(bx, by);
+    g.scale(popScale, popScale);
+    g.translate(-bx, -by);
+    roundRect(g, bx, by, bw, bh, 11);
     g.strokeStyle = 'rgba(255,138,42,0.85)';
-    g.lineWidth = 2.4;
+    g.lineWidth = 2;
     g.stroke();
+    g.restore();
   }
   // One stone in first-person projection: granite body, coloured handle.
   drawFpStone(g, q, teamCol, angle, hero = false) {
@@ -864,82 +812,6 @@ export class Renderer {
     }
     g.restore();
   }
-  // The thrower's hand gripping the handle at the bottom of the cam.
-  // charge pulls the stone back (lower, bigger, trembling); letting
-  // slides the hand away after release.
-  drawFpHand(g, cx, bottom, teamCol, charge, letting, time) {
-    const tremble = charge > 0.02 ? Math.sin(time * 42) * charge * 2.4 : 0;
-    const stoneW = 150 + charge * 30;
-    const stoneH = stoneW * 0.46;
-    const stoneY = bottom - 34 + charge * 20 + letting * 66;
-    const stoneX = cx + tremble;
-    g.save();
-    g.globalAlpha = 1 - letting * 0.85;
-    // Sleeve reaching in from the bottom-left.
-    g.beginPath();
-    g.moveTo(cx - 150, bottom + 4);
-    g.lineTo(stoneX - 26, stoneY - stoneH * 0.52);
-    g.lineTo(stoneX + 20, stoneY - stoneH * 0.30);
-    g.lineTo(cx - 52, bottom + 4);
-    g.closePath();
-    g.fillStyle = teamCol.handle;
-    g.fill();
-    g.strokeStyle = teamCol.accent;
-    g.lineWidth = 5;
-    line(g, cx - 128, bottom - 2, stoneX - 30, stoneY - stoneH * 0.42);
-    // Stone body, close enough to fill the bottom of the frame.
-    g.beginPath();
-    g.ellipse(stoneX, stoneY + stoneH * 0.55, stoneW * 0.54, stoneH * 0.34, 0, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(14,42,82,0.32)';
-    g.fill();
-    const body = g.createLinearGradient(stoneX - stoneW / 2, stoneY - stoneH, stoneX + stoneW / 2, stoneY + stoneH);
-    body.addColorStop(0, '#eef3f8');
-    body.addColorStop(0.5, '#bccad8');
-    body.addColorStop(1, '#8fa2b5');
-    g.beginPath();
-    g.ellipse(stoneX, stoneY, stoneW / 2, stoneH / 2, 0, 0, Math.PI * 2);
-    g.fillStyle = body;
-    g.fill();
-    g.strokeStyle = 'rgba(60,80,100,0.6)';
-    g.lineWidth = 2;
-    g.stroke();
-    g.beginPath();
-    g.ellipse(stoneX, stoneY - stoneH * 0.26, stoneW * 0.36, stoneH * 0.34, 0, 0, Math.PI * 2);
-    g.fillStyle = '#dbe5ee';
-    g.fill();
-    g.beginPath();
-    g.ellipse(stoneX - stoneW * 0.20, stoneY - stoneH * 0.30, stoneW * 0.15, stoneH * 0.20, -0.5, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.fill();
-    // Handle posts + grip, with fingers wrapped over it.
-    const gripY = stoneY - stoneH * 0.62;
-    g.strokeStyle = teamCol.handleDark;
-    g.lineWidth = 7;
-    g.lineCap = 'round';
-    line(g, stoneX - 30, stoneY - stoneH * 0.30, stoneX - 36, gripY);
-    line(g, stoneX + 30, stoneY - stoneH * 0.30, stoneX + 36, gripY);
-    g.strokeStyle = teamCol.handle;
-    g.lineWidth = 13;
-    line(g, stoneX - 46, gripY, stoneX + 46, gripY);
-    g.fillStyle = '#f2c9a0';
-    g.beginPath();
-    g.ellipse(stoneX - 6, gripY - 4, 30, 15, -0.12, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = 'rgba(160,105,60,0.65)';
-    g.lineWidth = 2;
-    for (let i = 0; i < 4; i++) {
-      const fx = stoneX - 26 + i * 13;
-      g.beginPath();
-      g.arc(fx, gripY + 3, 6.5, Math.PI * 0.1, Math.PI * 1.05);
-      g.stroke();
-    }
-    g.beginPath();
-    g.ellipse(stoneX + 26, gripY + 5, 9, 6, 0.6, 0, Math.PI * 2);
-    g.fillStyle = '#f2c9a0';
-    g.fill();
-    g.restore();
-  }
-  // The skip standing at the broom, calling the line.
   drawSkip(g, broom, team, time) {
     if (!broom) return;
     const bob = Math.sin(time * 3) * 2;

@@ -116,13 +116,13 @@ accuracy %), venue, ends and lock state before you play a stone.
   spray of ice chips, both stones flashing and popping, a short camera
   shudder and a layered granite clack — all scaled by impact speed. Scored
   ends burst into aurora confetti, and the camera leans toward the runner.
-- **First-person delivery cam** 👁: click your thrower (or press `F`) and a
-  picture-in-picture box opens top-left, riding the delivery in pseudo-3D —
-  your hand on the handle and the house ahead while you aim, the stone
-  pulling back as you charge, then the camera chasing it down the sheet
-  with ribbons streaming past, stones sweeping by and both brooms scrubbing
-  in from the sides when you sweep. It follows the AI's stone too, lingers
-  on the resting stone, and closes with a click on the box.
+- **Sweeper first-person cam** 👁: hold to charge, let go, and the moment
+  the stone slides away a small picture-in-picture box pops up top-left —
+  no clicking needed. You are the sweeper running beside it in pseudo-3D:
+  both brooms scrubbing in the foreground (harder, with ice spray, while
+  you hold to sweep; idling and bobbing when you don't), the stone ahead on
+  the ice, ribbons streaming past, the house growing as you close in. It
+  follows the AI's stone too and fades out just after the stone stops.
 - **Replay**: press `V` or the REPLAY button to watch the last delivery again.
 - **Career**: tour progress and trophy, match record (W–L–D), takeouts,
   challenge stars and five achievement badges persist in `localStorage`
@@ -142,9 +142,9 @@ and makes no network requests; all sound is synthesised with WebAudio.
   the stone slides — then **release** to throw at the weight shown.
 - **Hold again while your stone travels — if it looks short — to sweep**
   it farther and straighter. The IF SWEPT ring shows the carry first.
-- Click your thrower (or `F`) for the first-person delivery cam; click
-  the little box to close it.
-- Keys: `1`–`4` shot calls · `F` first-person cam · `V` replay · `P` pause · `M` mute ·
+- On release a small first-person sweeper cam pops up top-left by itself
+  and disappears once the stone stops.
+- Keys: `1`–`4` shot calls · `V` replay · `P` pause · `M` mute ·
   `R` restart · `H` help · `Esc` main menu.
 
 ## Hand-in program

@@ -1,5 +1,5 @@
 // stone, sweeping that eases both, and elastic stone-on-stone collisions.
-import { HOUSE, ICE, RIBBON_KINDS, SHEET, STONE_RADIUS, clamp } from './config.js?v=20270102-fp1';
+import { HOUSE, ICE, RIBBON_KINDS, SHEET, STONE_RADIUS, clamp } from './config.js?v=20270102-fp2';
 let nextStoneId = 1;
 export function makeStone(team, x, y) {
   return {
