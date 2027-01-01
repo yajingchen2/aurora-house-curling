@@ -11,7 +11,15 @@ sheet — visible bands of charged ice that really change a stone's friction and
 curl as it crosses them. A cold ribbon (friction ×0.70, curl ×1.45) sends
 stones running long and bending late; a warm ribbon (friction ×1.32, curl
 ×0.55) makes them check up and straighten. The glowing aim preview simulates
-the same ice, so the bend is readable skill, never luck.
+the same ice, so the bend is readable skill, never luck. Ribbons glow as
+soft feathered light through the ice, and wind streams across the whole
+arena — a light ambient drift on ordinary ends, a full gusting blow with
+snow on storm ends.
+
+The game opens on a title screen — **Start Game**, **Language**
+(English / 中文, persisted locally; English by default) and **How to
+Play** — before the mode menu. The splash, menu, name pop-up, hint bar
+and introduction all follow the chosen language.
 
 ## Championship Tour — 4 rival skips, 4 venues
 
@@ -39,8 +47,8 @@ accuracy %), venue, ends and lock state before you play a stone.
 
 - **⚡ One Aurora Storm end per match** (never the first), forecast on the
   commentary ticker from the coin toss so both skips can plan around it.
-  When it breaks, the ribbons widen (×1.7) and multiply, storm particles
-  stream over the sheet, and the whole sheet runs faster and curls harder —
+  When it breaks, the ribbons widen (×1.7) and multiply, wind and snow stream
+  over the whole arena (stands, boards and sheet), and the whole sheet runs faster and curls harder —
   friction ×0.88, curl ×1.35, folded into the physics and the aim preview.
 - **🎙 Live commentary ticker** along the bottom of the sheet, driven by real
   events: the counting after every delivery, takeouts, steals, big ends,

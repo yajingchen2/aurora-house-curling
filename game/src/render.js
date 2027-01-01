@@ -8,6 +8,7 @@ import {
   SHEET, STONE_RADIUS, TEAMS, TEE_LINE_X, VIEW, WEIGHT_CALLS, clamp, makeRng,
 } from './config.js';
 import { countingStones } from './ai.js';
+import { t as t_ } from './i18n.js';
 import { SKIPS, STORM, VENUES } from './tour.js';
 import { distanceToButton } from './physics.js';
 const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
@@ -23,6 +24,13 @@ export class Renderer {
     this.stars = Array.from({ length: 220 }, () => ({
       x: rng() * VIEW.width, y: rng() * 470, r: 0.6 + rng() * 1.7,
       tw: rng() * Math.PI * 2,
+    }));
+    // Wind field: layered streaks + snow that stream across the whole
+    // scene (stands, sheet and boards), not a single diagonal slash.
+    this.wind = Array.from({ length: 240 }, (_, i) => ({
+      x: rng(), y: rng(), layer: i % 3,
+      speed: 0.55 + rng() * 0.9, len: 26 + rng() * 90,
+      sway: rng() * Math.PI * 2, r: 0.8 + rng() * 2.2,
     }));
   }
   paintIce() {
@@ -187,6 +195,11 @@ export class Renderer {
   }
   draw(state) {
     const g = this.ctx;
+    if (state.phase === 'splash') {
+      this.drawSplash(g, state);
+      if (state.showIntro) this.drawHelp(g, state);
+      return;
+    }
     if (state.phase === 'title') {
       this.drawMenu(g, state);
       if (state.showHelp) this.drawHelp(g, state);
@@ -219,7 +232,6 @@ export class Renderer {
       g.fillRect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
     }
     this.drawRibbons(g, state);
-    if (state.storm) this.drawStormFx(g, state);
     if (state.mode === 'challenge' && state.challenge?.def.guardZone) {
       this.drawGuardZone(g, state.challenge.def.guardZone);
     }
@@ -243,6 +255,7 @@ export class Renderer {
     this.drawImpacts(g, state);
     g.restore();
     this.drawVenueStands(g, state);
+    this.drawWind(g, state);
     this.drawScoreboard(g, state);
     this.drawSideRail(g, state);
     this.drawHintBar(g, state);
@@ -298,7 +311,10 @@ export class Renderer {
     }
     g.restore();
   }
-  // The aurora ribbons themselves: slanted bands of charged ice. What you
+  // The aurora ribbons themselves: soft, feathered bands of charged ice
+  // glowing through the sheet — light, not a hard-edged slash. The glow
+  // spills past the physics width and fades out; flowing light纹 drift
+  // along the band so it reads as living aurora. Physics width unchanged.
   drawRibbons(g, state) {
     const t = state.time;
     g.save();
@@ -307,39 +323,48 @@ export class Renderer {
     g.clip();
     state.ice.ribbons.forEach((ribbon, ribbonIndex) => {
       const kind = RIBBON_KINDS[ribbon.kind];
+      const boost = state.storm ? 1.55 : 1;
       g.save();
       g.translate(ribbon.x, ribbon.y);
       g.rotate(ribbon.angle);
-      const grad = g.createLinearGradient(-ribbon.w / 2, 0, ribbon.w / 2, 0);
-      grad.addColorStop(0, `${kind.colours[0]}0)`);
-      const boost = state.storm ? 1.7 : 1;
-      grad.addColorStop(0.28, `${kind.colours[0]}${(0.24 * boost).toFixed(2)})`);
-      grad.addColorStop(0.55, `${kind.colours[1]}${(0.30 * boost).toFixed(2)})`);
-      grad.addColorStop(1, `${kind.colours[1]}0)`);
+      // Feathered bell gradient, wider than the physics band.
+      const vw = ribbon.w * 2.1;
+      const grad = g.createLinearGradient(-vw / 2, 0, vw / 2, 0);
+      const stops = [[0, 0], [0.22, 0.10], [0.38, 0.24], [0.5, 0.34],
+        [0.62, 0.24], [0.78, 0.10], [1, 0]];
+      for (const [at, a] of stops) {
+        grad.addColorStop(at, `${kind.colours[at < 0.5 ? 0 : 1]}${(a * boost).toFixed(3)})`);
+      }
       g.fillStyle = grad;
-      g.fillRect(-ribbon.w / 2, -420, ribbon.w, 840);
-      for (let i = 0; i < 7; i++) {
-        const sx = -ribbon.w / 2 + (i + 0.5) * (ribbon.w / 7)
-          + Math.sin(t * 1.6 + i * 1.3 + ribbon.x) * 4;
-        g.strokeStyle = `${kind.colours[i % 2]}${0.20 + 0.12 * Math.sin(t * 2.2 + i * 2.1)})`;
-        g.lineWidth = 3.2;
+      g.fillRect(-vw / 2, -430, vw, 860);
+      // Flowing light streaks drifting along the band, soft and wavy.
+      g.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        const baseX = -ribbon.w / 2 + (i + 0.5) * (ribbon.w / 9);
+        const drift = Math.sin(t * 0.9 + i * 1.7 + ribbon.x * 0.01) * 7;
+        const alpha = (0.055 + 0.05 * (0.5 + 0.5 * Math.sin(t * 1.8 + i * 2.3))) * boost;
+        g.strokeStyle = `${kind.colours[i % 2]}${alpha.toFixed(3)})`;
+        g.lineWidth = 9 - (i % 3) * 2;
         g.beginPath();
-        for (let y = -320; y <= 320; y += 32) {
-          const xx = sx + Math.sin(y / 90 + t * 1.4 + i) * 5;
-          y === -320 ? g.moveTo(xx, y) : g.lineTo(xx, y);
+        for (let y = -340; y <= 340; y += 28) {
+          const xx = baseX + drift + Math.sin(y / 110 + t * 1.1 + i * 1.4) * 9;
+          y === -340 ? g.moveTo(xx, y) : g.lineTo(xx, y);
         }
         g.stroke();
       }
-      g.strokeStyle = `${kind.colours[0]}0.55)`;
-      g.lineWidth = 2;
-      line(g, -ribbon.w / 2, -330, -ribbon.w / 2, 330);
-      line(g, ribbon.w / 2, -330, ribbon.w / 2, 330);
+      // A soft bright core, still feathered — no edge lines anywhere.
+      const core = g.createLinearGradient(-ribbon.w * 0.32, 0, ribbon.w * 0.32, 0);
+      core.addColorStop(0, `${kind.colours[1]}0)`);
+      core.addColorStop(0.5, `${kind.colours[1]}${(0.16 * boost).toFixed(3)})`);
+      core.addColorStop(1, `${kind.colours[1]}0)`);
+      g.fillStyle = core;
+      g.fillRect(-ribbon.w * 0.32, -430, ribbon.w * 0.64, 860);
       g.restore();
+      // Label sits level (not slanted with the band) so it reads as a tag.
       const labelY = SHEET.top + 34 + ribbonIndex * 30;
       const labelX = ribbon.x + Math.tan(ribbon.angle) * (ribbon.y - labelY);
       g.save();
-      g.translate(labelX, labelY);
-      g.rotate(ribbon.angle);
+      g.translate(clamp(labelX, SHEET.left + 70, SHEET.right - 70), labelY);
       roundRect(g, -62, -13, 124, 22, 11);
       g.fillStyle = 'rgba(10,32,68,0.72)';
       g.fill();
@@ -899,7 +924,7 @@ export class Renderer {
       g.restore();
     }
   }
-  drawMenu(g, state) {
+  drawSkyBackdrop(g, state) {
     const t = state.time;
     const sky = g.createLinearGradient(0, 0, 0, VIEW.height);
     sky.addColorStop(0, '#050f24');
@@ -960,10 +985,27 @@ export class Renderer {
         g.fill();
       });
     g.restore();
+  }
+  // Opening screen: big title over the aurora arena, wind streaming
+  // across the whole scene, three centred buttons (start / language /
+  // how to play). Start leads to the mode menu.
+  drawSplash(g, state) {
+    this.drawSkyBackdrop(g, state);
+    this.drawWind(g, { ...state, storm: false });
+    label(g, 'AURORA HOUSE', 640, 238, INK, 92, 'center', 800);
+    label(g, 'C U R L I N G', 640, 292, '#7fc4ff', 38, 'center', 800);
+    label(g, t_(state.lang, 'splashSub'), 640, 340, '#ffc79a', 24, 'center', 750);
+    label(g, t_(state.lang, 'splashTag'), 640, 376, '#d8efff', 17, 'center', 650);
+    for (const b of state.buttons.filter((b) => b.group === 'splash')) {
+      this.drawButton(g, b, state);
+    }
+  }
+  drawMenu(g, state) {
+    this.drawSkyBackdrop(g, state);
     label(g, 'AURORA HOUSE', 640, 118, INK, 76, 'center', 800);
     label(g, 'C U R L I N G', 640, 160, '#7fc4ff', 30, 'center', 800);
-    label(g, 'Championship Tour — ride the aurora ribbons, survive the storm ends', 640, 196, '#d8efff', 19, 'center', 650);
-    label(g, '4 rival skips · 4 venues · 6 challenges · 18 stars · aurora-storm ends · live commentary', 640, 224, '#ffc79a', 16, 'center', 750);
+    label(g, t_(state.lang, 'menuSub'), 640, 196, '#d8efff', 19, 'center', 650);
+    label(g, t_(state.lang, 'menuTag'), 640, 224, '#ffc79a', 16, 'center', 750);
     for (const b of state.buttons.filter((b) => b.group === 'mode')) {
       this.drawModeCard(g, b, state);
     }
@@ -976,7 +1018,7 @@ export class Renderer {
     }
     if (state.menuMode === 'tour') {
       // Tour progress: four stops, beaten / next / locked at a glance.
-      label(g, 'CHAMPIONSHIP TOUR — BEAT EACH SKIP TO UNLOCK THE NEXT VENUE', 70, 408, DIM, 12, 'left', 800);
+      label(g, t_(state.lang, 'tourStrip'), 70, 408, DIM, 12, 'left', 800);
       SKIPS.forEach((skip, i) => {
         const x = 70 + i * 296;
         const beaten = state.tour.beaten.includes(i);
@@ -988,15 +1030,14 @@ export class Renderer {
         g.lineWidth = 1.6;
         g.stroke();
         label(g, `${i + 1}. ${skip.name}`, x + 16, 446, locked ? DIM : INK, 15, 'left', 800);
-        label(g, locked ? '🔒 locked' : beaten ? `✓ beaten · ${VENUES[i].name}` : `▶ next · ${VENUES[i].name}`,
+        label(g, locked ? t_(state.lang, 'locked') : beaten ? `${t_(state.lang, 'beaten')} · ${VENUES[i].name}` : `${t_(state.lang, 'next')} · ${VENUES[i].name}`,
           x + 16, 468, beaten ? '#8fd8ff' : locked ? DIM : '#ffc79a', 11.5, 'left', 700);
       });
-      label(g, state.tour.champion ? '🏆 Aurora Crown champion — defend the trophy any time.'
-        : 'One aurora-storm end per match · losing a stage costs nothing — retry freely.',
+      label(g, state.tour.champion ? t_(state.lang, 'championLine') : t_(state.lang, 'tourLine'),
       70, 512, '#d8efff', 14.5, 'left', 600);
     } else if (state.menuMode !== 'challenge') {
-      label(g, 'ENDS', 70, 408, DIM, 12, 'left', 800);
-      label(g, state.menuMode === 'match' ? 'DIFFICULTY — SIGRID FROST' : 'PLAYERS', 540, 408, DIM, 12, 'left', 800);
+      label(g, t_(state.lang, 'ends'), 70, 408, DIM, 12, 'left', 800);
+      label(g, state.menuMode === 'match' ? t_(state.lang, 'difficulty') : t_(state.lang, 'players'), 540, 408, DIM, 12, 'left', 800);
       label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style} One aurora-storm end per match.`, 70, 512, '#d8efff', 14.5, 'left', 600);
     }
     // Clean menu: no name panel here — PLAY opens the centred
@@ -1005,8 +1046,7 @@ export class Renderer {
     const totalStars = Object.values(career.stars).reduce((a, b) => a + b, 0);
     label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars}/18${career.matches ? ` · ${career.wins}W–${career.losses}L` : ''}`,
       548, 592, ACCENT, 16, 'center', 800);
-    label(g, state.menuMode === 'tour' ? '▶ OPEN TOUR MAP, pick a stage — then enter your name'
-      : '▶ Press PLAY — a pop-up asks your name 点 PLAY 后弹窗填名字',
+    label(g, state.menuMode === 'tour' ? t_(state.lang, 'pressTour') : t_(state.lang, 'pressPlay'),
     548, 622, '#d8efff', 14.5, 'center', 700);
     for (const b of state.buttons.filter((b) => b.id === 'play' || b.id === 'help')) {
       this.drawButton(g, b, state);
@@ -1019,6 +1059,7 @@ export class Renderer {
   drawNamePrompt(g, state) {
     const np = state.namePrompt;
     const t = state.time;
+    const L = (k) => t_(state.lang, k);
     g.fillStyle = 'rgba(10,32,68,0.72)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     const panelY = np.two ? 150 : 190;
@@ -1028,13 +1069,13 @@ export class Renderer {
     g.lineWidth = 2.6;
     roundRect(g, 320, panelY, 640, panelH, 18);
     g.stroke();
-    label(g, np.two ? '✏ ENTER PLAYER NAMES' : '✏ ENTER YOUR NAME', 640, panelY + 58, ACCENT, 34, 'center', 800);
-    label(g, np.two ? '填写两位玩家的名字 · type, or tap a preset' : '填写你的名字 · type, or tap a preset name',
+    label(g, np.two ? L('namesTitle') : L('nameTitle'), 640, panelY + 58, ACCENT, 34, 'center', 800);
+    label(g, np.two ? L('namesSub') : L('nameSub'),
       640, panelY + 92, '#d8efff', 16, 'center', 700);
     for (const b of state.buttons.filter((x) => x.group === 'name')) {
       const active = np.active === b.id.slice(5);
       if (np.two) {
-        label(g, b.id === 'name-p1' ? 'PLAYER 1 玩家一' : 'PLAYER 2 玩家二',
+        label(g, b.id === 'name-p1' ? L('player1') : L('player2'),
           b.x, b.y - 10, active ? ACCENT : DIM, 13, 'left', 800);
       }
       roundRect(g, b.x, b.y, b.w, b.h, 11);
@@ -1050,12 +1091,12 @@ export class Renderer {
         const tw = g.measureText(shown).width;
         label(g, '▌', b.x + 22 + tw, b.y + 39, ACCENT, 27, 'left', 800);
       }
-      if (!active) label(g, '✏ click to type', b.x + b.w - 16, b.y + 37, DIM, 13, 'right', 700);
+      if (!active) label(g, L('clickType'), b.x + b.w - 16, b.y + 37, DIM, 13, 'right', 700);
     }
     for (const b of state.buttons.filter((x) => x.group === 'preset' || x.group === 'name-modal')) {
       this.drawButton(g, b, state);
     }
-    label(g, 'Enter = START 确认开始 · Esc = CANCEL 返回菜单', 640, panelY + panelH - 18, DIM, 13, 'center', 650);
+    label(g, L('nameFoot'), 640, panelY + panelH - 18, DIM, 13, 'center', 650);
   }
   drawMountains(g, baseY, colour, height, seedN) {
     const rng = makeRng(seedN * 131);
@@ -1297,13 +1338,7 @@ export class Renderer {
     const phase = state.phase;
     if (!['aim', 'charge', 'sliding', 'aiAim'].includes(phase)) return;
     const touch = state.touchMode;
-    const steps = [
-      touch ? '👆 DRAG to aim' : '🖱 MOVE to aim',
-      'A/D spin',
-      '✊ HOLD = charge · longer = farther',
-      'RELEASE to throw',
-      '🧹 PRESS & HOLD AGAIN if SHORT = sweep',
-    ];
+    const steps = t_(state.lang, touch ? 'hintTouch' : 'hint');
     const active = phase === 'aim' ? 0 : phase === 'charge' ? 2 : phase === 'sliding' ? 4 : -1;
     roundRect(g, 40, 686, 1028, 38, 12);
     g.fillStyle = 'rgba(10,32,68,0.88)';
@@ -1325,7 +1360,7 @@ export class Renderer {
       x += w + 14;
     });
     if (phase === 'aiAim') {
-      label(g, '🧹 watch their sweepers — brooms down carry the stone', 1052, 710, '#7fc4ff', 14, 'right', 800);
+      label(g, t_(state.lang, 'hintAi'), 1052, 710, '#7fc4ff', 14, 'right', 800);
     }
   }
   drawGuide(g, state) {
@@ -1842,36 +1877,58 @@ export class Renderer {
     label(g, sign, 554, y0 + 16, '#eef7ff', 13, 'center', 800);
     g.restore();
   }
-  // Aurora storm over the sheet: charged particles streaming diagonally,
-  drawStormFx(g, state) {
+  // Wind over the WHOLE scene — stands, boards and sheet alike. Layered
+  // translucent streaks and snow stream diagonally with gusts; a storm end
+  // blows hard, ordinary ends keep a light ambient drift so the arena
+  // always feels alive without stealing focus from the stones.
+  drawWind(g, state) {
     const t = state.time;
+    const storm = !!state.storm;
+    const gust = storm ? 0.82 + 0.28 * Math.sin(t * 1.7) + 0.12 * Math.sin(t * 4.3)
+      : 0.55 + 0.2 * Math.sin(t * 0.8);
+    const W = VIEW.width + 320;
+    const H = 760;
     g.save();
     g.beginPath();
-    g.rect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
+    g.rect(0, 96, VIEW.width, 648);
     g.clip();
-    const rng = makeRng(20270103);
-    for (let i = 0; i < 130; i++) {
-      const seedX = rng() * 1300;
-      const seedY = rng() * 700;
-      const speed = 130 + rng() * 190;
-      const x = SHEET.left + ((seedX + t * speed) % (SHEET.width + 160)) - 80;
-      const y = SHEET.top + ((seedY + t * speed * 0.42) % (SHEET.bottom - SHEET.top + 60)) - 30;
-      const len = 12 + rng() * 22;
-      g.strokeStyle = i % 3 === 0 ? 'rgba(255,138,42,0.55)'
-        : i % 3 === 1 ? 'rgba(64,170,255,0.6)' : 'rgba(140,215,255,0.55)';
-      g.lineWidth = 2;
-      g.lineCap = 'round';
-      line(g, x, y, x - len, y - len * 0.42);
-      if (i % 5 === 0) {
+    g.lineCap = 'round';
+    for (const p of this.wind) {
+      const layerSpeed = [0.45, 0.8, 1.25][p.layer];
+      const baseSpeed = (storm ? 300 : 95) * layerSpeed * p.speed;
+      const x = ((p.x * W + t * baseSpeed * gust) % W) - 160;
+      const y = 96 + ((p.y * H + t * baseSpeed * 0.30 * gust) % H)
+        + Math.sin(t * 1.6 + p.sway + x * 0.004) * (storm ? 9 : 5);
+      if (y > 744) continue;
+      const len = p.len * (storm ? 1.5 : 0.8) * (0.6 + layerSpeed * 0.45);
+      const alpha = (storm ? [0.16, 0.30, 0.46] : [0.05, 0.10, 0.17])[p.layer] * gust;
+      // Curved streak: head bright, tail fading — drawn as 3 segments.
+      for (let seg = 0; seg < 3; seg++) {
+        const f0 = seg / 3; const f1 = (seg + 1) / 3;
+        g.strokeStyle = p.layer === 1 ? `rgba(120,180,225,${(alpha * (1 - f0 * 0.75)).toFixed(3)})` : `rgba(230,245,255,${(alpha * (1 - f0 * 0.75)).toFixed(3)})`;
+        g.lineWidth = [1.1, 1.7, 2.6][p.layer] * (1 - f0 * 0.4);
         g.beginPath();
-        g.arc(x, y, 2.4, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(234,246,255,0.9)';
+        g.moveTo(x - len * f0, y - len * 0.30 * f0 + Math.sin(p.sway + f0 * 2.2) * 3);
+        g.lineTo(x - len * f1, y - len * 0.30 * f1 + Math.sin(p.sway + f1 * 2.2) * 3);
+        g.stroke();
+      }
+      // Snow grains ride the same wind.
+      if (p.layer > 0) {
+        g.beginPath();
+        g.arc(x, y, p.r * (storm ? 1.15 : 0.85), 0, Math.PI * 2);
+        g.fillStyle = `rgba(240,249,255,${(alpha * 1.9).toFixed(3)})`;
         g.fill();
       }
     }
-    g.strokeStyle = `rgba(120,205,255,${0.5 + 0.3 * Math.sin(t * 6)})`;
-    g.lineWidth = 3;
-    g.strokeRect(SHEET.left + 2, SHEET.top + 2, SHEET.width - 4, SHEET.bottom - SHEET.top - 4);
+    if (storm) {
+      // Charged aurora tint washing the whole arena, breathing with gusts.
+      const wash = g.createLinearGradient(0, 96, VIEW.width, 744);
+      wash.addColorStop(0, `rgba(64,170,255,${(0.05 * gust).toFixed(3)})`);
+      wash.addColorStop(0.55, 'rgba(64,170,255,0)');
+      wash.addColorStop(1, `rgba(255,138,42,${(0.04 * gust).toFixed(3)})`);
+      g.fillStyle = wash;
+      g.fillRect(0, 96, VIEW.width, 648);
+    }
     g.restore();
   }
   drawStormBadge(g, state) {
@@ -1967,36 +2024,8 @@ export class Renderer {
     g.fillStyle = 'rgba(10,32,68,0.72)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 270, 92, 740, 620);
-    label(g, 'HOW TO PLAY', 640, 146, INK, 30, 'center', 800);
-    const rows = [
-      ['Modes', 'CHAMPIONSHIP: 4 rival skips at 4 venues, unlock each in turn'],
-      ['', 'and lift the Aurora Crown trophy. MATCH · CHALLENGE (18 stars) · 2P.'],
-      ['Storm', 'One aurora-storm end per match (forecast on the ticker): ribbons'],
-      ['', 'widen and multiply, friction ×0.88, curl ×1.35 — preview included.'],
-      ['Ticker', 'Live commentary calls takeouts, steals, hammer stones and the'],
-      ['', 'counting after every delivery, along the bottom of the sheet.'],
-      ['Hammer', 'A coin toss opens every match: the winner holds the hammer'],
-      ['', 'and throws last, so the other side throws first. Scoring hands'],
-      ['', 'the hammer over; blank ends keep it. Fresh toss every restart.'],
-      ['Aim', 'Move the mouse to place the broom. The glowing line previews'],
-      ['', 'the real path — including the bend through aurora ribbons.'],
-      ['Ribbons', 'Cold ribbons: less friction, more curl — stones run long.'],
-      ['', 'Warm ribbons: grippy ice — stones check up and straighten.'],
-      ['Ice', 'KEEN / TRUE / HEAVY / SWINGY, re-rolled each end and restart;'],
-      ['', 'the HUD shows friction and curl multipliers. Read before throwing.'],
-      ['Weight', 'Hold mouse or SPACE: longer hold = stone slides farther.'],
-      ['', 'The meter shows % , zone and predicted stop in metres.'],
-      ['Sweep 🧹', 'Hold while your stone runs IF it is short: brooms carry'],
-      ['', 'it farther + straighter. The IF SWEPT ring previews it.'],
-      ['', 'listen: your brooms are brighter/left, theirs lower/right.'],
-      ['Name', 'Press PLAY: a pop-up asks your name (type or tap a preset);'],
-      ['', 'it rides the scoreboard, ticker and trophy. 2P names both.'],
-      ['Impact', 'Hard hits throw shockwaves, ice spray and a camera shudder;'],
-      ['', 'light taps just kiss. The clack tells you how firm it was.'],
-      ['Scoring', 'Only the closest stone’s team scores, one per stone nearer'],
-      ['', 'than the opponent’s best.'],
-      ['Keys', '1–4 shot calls · V replay · P pause · M mute · R restart · H help'],
-    ];
+    label(g, t_(state.lang, 'introTitle'), 640, 146, INK, 30, 'center', 800);
+    const rows = t_(state.lang, 'introRows');
     rows.forEach(([head, text], i) => {
       const y = 186 + i * 24;
       label(g, head, 326, y, '#7fc4ff', 15, 'left', 800);

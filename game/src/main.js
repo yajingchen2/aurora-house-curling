@@ -17,6 +17,7 @@ import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js';
 import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js';
 import { SKIPS, STORM, VENUES } from './tour.js';
 import { Renderer } from './render.js';
+import { t } from './i18n.js';
 import { RinkAudio } from './audio.js';
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
@@ -33,6 +34,11 @@ const seed = Number(seedParam || 7);
 const freshSeed = () => (Math.floor(Math.random() * 4294967296) >>> 0) || 1;
 // ---- career record, kept locally; every access is failure-tolerant --------
 const CAREER_KEY = 'aurora-house-career-v1';
+const LANG_KEY = 'aurora-house-lang';
+function loadLang() {
+  try { return window.localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'en'; }
+  catch { return 'en'; }
+}
 export const PRESET_NAMES = ['EMBER', 'NIILO', 'AURORA', 'FROST'];
 const cleanName = (raw, fallback) => {
   const name = String(raw || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim().slice(0, 10);
@@ -69,7 +75,7 @@ class Game {
   constructor() {
     this.restartSerial = 0;
     this.rng = makeRng(hasSeed ? seed * 1000 + 17 : freshSeed());
-    this.phase = 'title';
+    this.phase = 'splash';   // opening screen: start / language / intro
     this.time = 0;
     this.mode = 'match';
     this.menuMode = 'match';
@@ -84,6 +90,8 @@ class Game {
     this.muted = false;
     this.paused = false;
     this.showHelp = false;
+    this.showIntro = false;
+    this.lang = loadLang();
     this.hoverId = null;
     this.editingName = null;   // legacy mirror of namePrompt.active
     this.namePrompt = null;    // centred ENTER YOUR NAME modal, after PLAY
@@ -289,7 +297,7 @@ class Game {
   toTitle() {
     this.namePrompt = null;
     this.editingName = null;
-    this.phase = 'title';
+    this.phase = 'splash';   // opening screen: start / language / intro
     this.challenge = null;
     this.replay = null;
     this.paused = false;
@@ -940,8 +948,19 @@ class Game {
           active: np.values[np.active] === name,
         });
       });
-      list.push({ id: 'name-cancel', group: 'name-modal', label: 'CANCEL 取消', x: 400, y: presetY + 62, w: 170, h: 56, fontSize: 16 });
-      list.push({ id: 'name-start', group: 'name-modal', label: 'START 确认开始 ▶', x: 586, y: presetY + 62, w: 294, h: 56, fontSize: 19, active: true });
+      list.push({ id: 'name-cancel', group: 'name-modal', label: t(this.lang, 'cancel'), x: 400, y: presetY + 62, w: 170, h: 56, fontSize: 16 });
+      list.push({ id: 'name-start', group: 'name-modal', label: t(this.lang, 'nameStart'), x: 586, y: presetY + 62, w: 294, h: 56, fontSize: 19, active: true });
+      return list;
+    }
+    if (this.phase === 'splash') {
+      const L = (k) => t(this.lang, k);
+      if (this.showIntro) {
+        list.push({ id: 'intro-close', group: 'help', label: L('close'), x: 570, y: 648, w: 140, h: 44, active: true });
+        return list;
+      }
+      list.push({ id: 'splash-start', group: 'splash', label: L('start'), x: 440, y: 430, w: 400, h: 68, fontSize: 24, active: true });
+      list.push({ id: 'splash-lang', group: 'splash', label: L('language'), x: 440, y: 516, w: 400, h: 56, fontSize: 19 });
+      list.push({ id: 'splash-intro', group: 'splash', label: L('intro'), x: 440, y: 588, w: 400, h: 56, fontSize: 19 });
       return list;
     }
     if (this.phase === 'tourMap') {
@@ -955,16 +974,17 @@ class Game {
       });
       list.push({ id: 'tour-back', group: 'tour', label: '← MAIN MENU', x: 70, y: 668, w: 200, h: 52, fontSize: 15 });
       if (this.showHelp) {
-        list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
+        list.push({ id: 'help-close', group: 'help', label: t(this.lang, 'close'), x: 570, y: 648, w: 140, h: 44, active: true });
       }
       return list;
     }
     if (this.phase === 'title') {
+      const L = (k) => t(this.lang, k);
       const cards = [
-        { id: 'mode-tour', mode: 'tour', title: 'CHAMPIONSHIP', sub: '4 rival skips · 4 venues', detail: 'Beat each skip to unlock the next venue and the Crown trophy' },
-        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: `${this.displayName(0)} vs Sigrid Frost`, detail: 'Coin-toss hammer · storm end · fresh ice every restart' },
-        { id: 'mode-challenge', mode: 'challenge', title: 'CHALLENGE', sub: '6 shot puzzles · 18 stars', detail: 'Draw, freeze, double takeout, steal — fresh layout on every retry' },
-        { id: 'mode-2p', mode: '2p', title: '2P LOCAL', sub: 'Two players, one sheet', detail: 'Hot-seat duel · coin-toss hammer · full scoring rules' },
+        { id: 'mode-tour', mode: 'tour', title: L('tour'), sub: L('tourSub'), detail: L('tourDetail') },
+        { id: 'mode-match', mode: 'match', title: L('match'), sub: `${this.displayName(0)} vs Sigrid Frost`, detail: L('matchDetail') },
+        { id: 'mode-challenge', mode: 'challenge', title: L('challenge'), sub: L('challengeSub'), detail: L('challengeDetail') },
+        { id: 'mode-2p', mode: '2p', title: L('twoP'), sub: L('twoPSub'), detail: L('twoPDetail') },
       ];
       cards.forEach((c, i) => {
         list.push({
@@ -988,7 +1008,7 @@ class Game {
       } else {
         [2, 4, 6].forEach((n, i) => {
           list.push({
-            id: `ends-${n}`, group: 'title', label: `${n} ENDS`,
+            id: `ends-${n}`, group: 'title', label: t(this.lang, 'endsN')(n),
             x: 70 + i * 150, y: 420, w: 140, h: 48, active: this.endsTotal === n,
           });
         });
@@ -996,26 +1016,26 @@ class Game {
           ['club', 'pro'].forEach((key, i) => {
             list.push({
               id: `diff-${key}`, group: 'title',
-              label: key === 'club' ? 'CLUB · friendly' : 'PRO · Sigrid sharp',
+              label: t(this.lang, key),
               x: 540 + i * 230, y: 420, w: 220, h: 48, active: this.difficultyKey === key,
             });
           });
         } else {
           list.push({
-            id: 'diff-none', group: 'title', label: 'NO AI — HUMAN vs HUMAN',
+            id: 'diff-none', group: 'title', label: t(this.lang, 'noAi'),
             x: 540, y: 420, w: 450, h: 48, disabled: true,
           });
         }
       }
       list.push({
         id: 'play', group: 'title',
-        label: this.menuMode === 'challenge' ? 'PLAY CHALLENGE'
-          : this.menuMode === 'tour' ? 'OPEN TOUR MAP' : 'PLAY',
+        label: this.menuMode === 'challenge' ? t(this.lang, 'playChallenge')
+          : this.menuMode === 'tour' ? t(this.lang, 'openTour') : t(this.lang, 'play'),
         x: 880, y: 566, w: 330, h: 62, fontSize: 21, active: true,
       });
-      list.push({ id: 'help', group: 'title', label: 'HOW TO PLAY', x: 70, y: 566, w: 150, h: 62, fontSize: 14 });
+      list.push({ id: 'help', group: 'title', label: t(this.lang, 'howTo'), x: 70, y: 566, w: 150, h: 62, fontSize: 14 });
       if (this.showHelp) {
-        list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
+        list.push({ id: 'help-close', group: 'help', label: t(this.lang, 'close'), x: 570, y: 648, w: 140, h: 44, active: true });
       }
       return list;
     }
@@ -1076,7 +1096,7 @@ class Game {
       list.push({ id: 'guide-close', group: 'guide', label: 'GOT IT — PLAY!', x: 540, y: 566, w: 200, h: 50, fontSize: 16, active: true });
     }
     if (this.showHelp) {
-      list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
+      list.push({ id: 'help-close', group: 'help', label: t(this.lang, 'close'), x: 570, y: 648, w: 140, h: 44, active: true });
     }
     return list;
   }
@@ -1107,6 +1127,13 @@ class Game {
     else if (id === 'turn-out') { this.aim.spin = -0.85; this.updatePrediction(); }
     else if (id === 'pause') this.paused = !this.paused;
     else if (id === 'mute') { this.muted = !this.muted; audio.ensure(); audio.setMuted(this.muted); }
+    else if (id === 'splash-start') this.phase = 'title';
+    else if (id === 'splash-lang') {
+      this.lang = this.lang === 'zh' ? 'en' : 'zh';
+      try { window.localStorage.setItem(LANG_KEY, this.lang); } catch { /* ignore */ }
+    }
+    else if (id === 'splash-intro') this.showIntro = true;
+    else if (id === 'intro-close') this.showIntro = false;
     else if (id === 'help' || id === 'help-close') this.showHelp = !this.showHelp;
     else if (id === 'restart') {
       if (this.mode === 'challenge' && this.challenge) this.startChallenge(this.challenge.def.id);
@@ -1189,6 +1216,8 @@ class Game {
       rivalLineText: this.rivalLineText(),
       paused: this.paused,
       showHelp: this.showHelp,
+      showIntro: this.showIntro,
+      lang: this.lang,
       hoverId: this.hoverId,
       buttons: this.buttons(),
       ice: this.ice,
@@ -1481,7 +1510,7 @@ class Game {
       setTicker(['💥 TAKEOUT by Ember — granite on granite at 248 pace']);
       this.camera = { scale: 1.045, x: 820, y: 420 };
     } else {
-      this.phase = 'title';
+      this.phase = 'splash';   // opening screen: start / language / intro
       this.menuMode = 'tour';
     }
   }
