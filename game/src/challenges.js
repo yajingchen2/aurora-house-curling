@@ -1,17 +1,9 @@
 // Six preset shot challenges. Each stages a real sheet position, gives the
-// player 1–2 Ember stones, and grades the result 0–3 stars from where the
-// stones actually finish — no scripted outcomes.
-
 import { HOUSE, ICE_CONDITIONS, SHEET } from './config.js';
 import { distanceToButton, isInHouse } from './physics.js';
 import { countingStones } from './ai.js';
-
 const hx = HOUSE.x;
 const hy = HOUSE.y;
-
-// setup: [team, dx, dy] offsets from the button. evaluate(stones, mine)
-// receives every stone plus the player's delivered stones, and returns
-// { success, stars, detail }.
 export const CHALLENGES = [
   {
     id: 'draw-button',
@@ -147,16 +139,10 @@ export const CHALLENGES = [
     },
   },
 ];
-
 export function challengeById(id) {
   return CHALLENGES.find((c) => c.id === id) || CHALLENGES[0];
 }
-
-// A fresh layout for every attempt: the preset stones shift together by up
-// to 7px with up to 3.5px of individual jitter (so their relative geometry
-// — the thing the puzzle is about — survives), and the ice condition and
 // aurora ribbons are re-rolled. The cold ribbon always comes first so the
-// hints stay true. Search-verified: 3 stars stay reachable on every
 // challenge across many layouts (the aim preview reads the same ice).
 export function rollChallengeLayout(def, rng) {
   const shiftX = (rng() * 2 - 1) * 7;

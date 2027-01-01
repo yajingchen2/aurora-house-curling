@@ -1,20 +1,19 @@
-// All drawing for Aurora House Curling: an aurora-lit title menu, a
-// pre-rendered pebbled ice sheet with living aurora ribbons painted across
-// it, granite stones, detailed sweepers, a tactical HUD (counting, shot
-// suggestion, predicted outcome, ice condition) and celebration particles.
-
+// All drawing for Aurora House Curling — Championship Tour: an aurora-lit
+// title menu and tour map (4 rival skips, 4 venues), a pre-rendered pebbled
+// ice sheet with living aurora ribbons and storm ends painted across it,
+// venue scenery in the stands strip, granite stones, detailed sweepers, a
+// tactical HUD, a live commentary ticker and celebration particles.
 import {
   BACK_LINE_X, CENTER_LINE_Y, HACK, HOG_LINE_X, HOUSE, RIBBON_KINDS, RIVAL,
   SHEET, STONE_RADIUS, TEAMS, TEE_LINE_X, VIEW, WEIGHT_CALLS, clamp, makeRng,
 } from './config.js';
 import { countingStones } from './ai.js';
+import { SKIPS, STORM, VENUES } from './tour.js';
 import { distanceToButton } from './physics.js';
-
 const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
 const INK = '#eaf6fb';
 const DIM = '#9fc3d4';
 const GOLD = '#ffc440';
-
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -26,23 +25,18 @@ export class Renderer {
       tw: rng() * Math.PI * 2,
     }));
   }
-
-  // ---- static ice, painted once -------------------------------------------
   paintIce() {
     const c = document.createElement('canvas');
     c.width = VIEW.width;
     c.height = VIEW.height;
     const g = c.getContext('2d');
     const rng = makeRng(20261230);
-
     const arena = g.createRadialGradient(560, 420, 120, 640, 420, 980);
     arena.addColorStop(0, '#16324a');
     arena.addColorStop(0.55, '#0d2236');
     arena.addColorStop(1, '#061422');
     g.fillStyle = arena;
     g.fillRect(0, 0, VIEW.width, VIEW.height);
-
-    // Floodlight glows in the rafters.
     for (const fx of [180, 548, 916]) {
       const glow = g.createRadialGradient(fx, 120, 8, fx, 120, 300);
       glow.addColorStop(0, 'rgba(190,230,255,0.20)');
@@ -50,8 +44,6 @@ export class Renderer {
       g.fillStyle = glow;
       g.fillRect(fx - 300, 0, 600, 420);
     }
-
-    // Boards around the sheet.
     roundRect(g, SHEET.left - 14, SHEET.top - 14, SHEET.width + 28, SHEET.bottom - SHEET.top + 28, 18);
     const board = g.createLinearGradient(0, SHEET.top - 14, 0, SHEET.bottom + 14);
     board.addColorStop(0, '#2b5570');
@@ -61,8 +53,6 @@ export class Renderer {
     g.strokeStyle = 'rgba(160,220,245,0.4)';
     g.lineWidth = 2;
     g.stroke();
-
-    // The ice itself, with a cold sheen running down its length.
     const iceGrad = g.createLinearGradient(SHEET.left, 0, SHEET.right, 0);
     iceGrad.addColorStop(0, '#d4e9f2');
     iceGrad.addColorStop(0.4, '#f2f9fb');
@@ -70,8 +60,6 @@ export class Renderer {
     iceGrad.addColorStop(1, '#cfe4ef');
     g.fillStyle = iceGrad;
     g.fillRect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
-
-    // Frost patches and polished reflection streaks frozen into the sheet.
     for (let i = 0; i < 46; i++) {
       const x = SHEET.left + rng() * SHEET.width;
       const y = SHEET.top + rng() * (SHEET.bottom - SHEET.top);
@@ -104,8 +92,6 @@ export class Renderer {
       g.fill();
     }
     g.restore();
-
-    // House rings, painted under the pebble so they look frozen in.
     const ringColours = ['#2e6fb7', '#f4fafc', '#d64550', '#f7fbfd'];
     HOUSE.rings.forEach((r, i) => {
       g.beginPath();
@@ -117,8 +103,6 @@ export class Renderer {
     g.arc(HOUSE.x, HOUSE.y, 7, 0, Math.PI * 2);
     g.fillStyle = '#17334a';
     g.fill();
-
-    // Lines: centre, tee, hog and back lines, hack footholds.
     g.strokeStyle = 'rgba(23,51,74,0.55)';
     g.lineWidth = 2;
     line(g, SHEET.left, CENTER_LINE_Y, SHEET.right, CENTER_LINE_Y);
@@ -140,8 +124,6 @@ export class Renderer {
     }
     label(g, 'HOG LINE', HOG_LINE_X, SHEET.top + 18, 'rgba(160,40,52,0.8)', 11, 'center');
     label(g, 'BACK LINE', BACK_LINE_X - 8, SHEET.top + 18, 'rgba(23,51,74,0.65)', 11, 'right');
-
-    // Delivery lane and the club emblem at centre ice.
     g.strokeStyle = 'rgba(46,111,183,0.16)';
     g.lineWidth = 2;
     line(g, HACK.x, CENTER_LINE_Y - 120, HOUSE.x - 60, CENTER_LINE_Y - 120);
@@ -168,8 +150,6 @@ export class Renderer {
     label(g, 'EST. ON THE NORTHERN ICE', 0, 50, 'rgba(23,70,105,0.34)', 9.5, 'center', 700);
     g.restore();
     label(g, 'EMBER  ·  GLACIER  ·  AURORA HOUSE CURLING CLUB', 548, SHEET.bottom - 16, 'rgba(23,70,105,0.30)', 12, 'center', 700);
-
-    // Pebbled ice texture and skate scratches.
     for (let i = 0; i < 5200; i++) {
       const x = SHEET.left + rng() * SHEET.width;
       const y = SHEET.top + rng() * (SHEET.bottom - SHEET.top);
@@ -187,8 +167,6 @@ export class Renderer {
       const len = 18 + rng() * 80;
       line(g, x, y, x + Math.cos(a) * len, y + Math.sin(a) * len);
     }
-
-    // Rink-side boards with the club's own (invented) sponsors.
     const ads = ['AURORA ICE', 'EMBER & GLACIER', 'NORTHLIGHT BROOMS', 'FROSTLINE GRANITE'];
     g.save();
     g.beginPath();
@@ -198,8 +176,6 @@ export class Renderer {
       label(g, ad, SHEET.left + 130 + i * 262, SHEET.top - 3.5, 'rgba(210,238,250,0.8)', 10.5, 'center', 700);
     });
     g.restore();
-
-    // Soft vignette over the sheet edges.
     const shade = g.createLinearGradient(0, SHEET.top, 0, SHEET.bottom);
     shade.addColorStop(0, 'rgba(10,40,64,0.14)');
     shade.addColorStop(0.12, 'rgba(10,40,64,0)');
@@ -209,8 +185,6 @@ export class Renderer {
     g.fillRect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
     return c;
   }
-
-  // ---- frame ---------------------------------------------------------------
   draw(state) {
     const g = this.ctx;
     if (state.phase === 'title') {
@@ -218,17 +192,18 @@ export class Renderer {
       if (state.showHelp) this.drawHelp(g, state);
       return;
     }
+    if (state.phase === 'tourMap') {
+      this.drawTourMap(g, state);
+      if (state.showHelp) this.drawHelp(g, state);
+      return;
+    }
     g.drawImage(this.ice, 0, 0);
     this.drawAuroraSheen(g, state);
-
-    // World layer under a gentle camera lean toward the action.
     g.save();
     g.beginPath();
     g.rect(SHEET.left - 14, SHEET.top - 14, SHEET.width + 28, SHEET.bottom - SHEET.top + 28);
     g.clip();
     const cam = state.camera || { scale: 1, x: 548, y: SHEET.centerY };
-    // Impact shudder: a few pixels on a heavy hit, decaying fast; the HUD
-    // outside this layer stays put, so it reads as granite, not seasickness.
     const shake = state.shakeAmp || 0;
     const shakeX = shake * Math.sin(state.time * 91);
     const shakeY = shake * Math.cos(state.time * 113) * 0.7;
@@ -236,7 +211,13 @@ export class Renderer {
     g.scale(cam.scale, cam.scale);
     g.translate(-cam.x, -cam.y);
     g.drawImage(this.ice, 0, 0);
+    // Venue tint wash over the ice: each tour stop has its own light.
+    if (state.mode === 'tour' && state.venue) {
+      g.fillStyle = state.venue.tint;
+      g.fillRect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
+    }
     this.drawRibbons(g, state);
+    if (state.storm) this.drawStormFx(g, state);
     if (state.mode === 'challenge' && state.challenge?.def.guardZone) {
       this.drawGuardZone(g, state.challenge.def.guardZone);
     }
@@ -259,10 +240,12 @@ export class Renderer {
     this.drawParticles(g, state);
     this.drawImpacts(g, state);
     g.restore();
-
+    this.drawVenueStands(g, state);
     this.drawScoreboard(g, state);
     this.drawSideRail(g, state);
     this.drawBottomBar(g, state);
+    if (state.storm) this.drawStormBadge(g, state);
+    if (state.coverOverlay) this.drawCoverOverlay(g, state);
     if (state.phase === 'replay') this.drawReplayBadge(g, state);
     if (state.banner) this.drawBanner(g, state);
     if (state.phase === 'endSummary') this.drawEndSummary(g, state);
@@ -274,7 +257,6 @@ export class Renderer {
     if (state.showHelp) this.drawHelp(g, state);
     if (state.paused) this.drawPaused(g);
   }
-
   // Animated aurora light washing over the arena and reflecting on the ice.
   drawAuroraSheen(g, state) {
     const t = state.time;
@@ -290,7 +272,6 @@ export class Renderer {
       g.lineCap = 'round';
       g.stroke();
     }
-    // Slow reflection bands drifting across the sheet surface.
     g.beginPath();
     g.rect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
     g.clip();
@@ -312,9 +293,7 @@ export class Renderer {
     }
     g.restore();
   }
-
   // The aurora ribbons themselves: slanted bands of charged ice. What you
-  // see is what the physics does — cold runs long and curls, warm checks up.
   drawRibbons(g, state) {
     const t = state.time;
     g.save();
@@ -328,12 +307,12 @@ export class Renderer {
       g.rotate(ribbon.angle);
       const grad = g.createLinearGradient(-ribbon.w / 2, 0, ribbon.w / 2, 0);
       grad.addColorStop(0, `${kind.colours[0]}0)`);
-      grad.addColorStop(0.28, `${kind.colours[0]}0.24)`);
-      grad.addColorStop(0.55, `${kind.colours[1]}0.30)`);
+      const boost = state.storm ? 1.7 : 1;
+      grad.addColorStop(0.28, `${kind.colours[0]}${(0.24 * boost).toFixed(2)})`);
+      grad.addColorStop(0.55, `${kind.colours[1]}${(0.30 * boost).toFixed(2)})`);
       grad.addColorStop(1, `${kind.colours[1]}0)`);
       g.fillStyle = grad;
       g.fillRect(-ribbon.w / 2, -420, ribbon.w, 840);
-      // Shimmering curtain strands inside the band.
       for (let i = 0; i < 7; i++) {
         const sx = -ribbon.w / 2 + (i + 0.5) * (ribbon.w / 7)
           + Math.sin(t * 1.6 + i * 1.3 + ribbon.x) * 4;
@@ -346,13 +325,11 @@ export class Renderer {
         }
         g.stroke();
       }
-      // Bright edges so the boundary reads at a glance.
       g.strokeStyle = `${kind.colours[0]}0.55)`;
       g.lineWidth = 2;
       line(g, -ribbon.w / 2, -330, -ribbon.w / 2, 330);
       line(g, ribbon.w / 2, -330, ribbon.w / 2, 330);
       g.restore();
-      // Label riding the band near the top boards.
       const labelY = SHEET.top + 34 + ribbonIndex * 30;
       const labelX = ribbon.x + Math.tan(ribbon.angle) * (ribbon.y - labelY);
       g.save();
@@ -369,7 +346,6 @@ export class Renderer {
     });
     g.restore();
   }
-
   drawGuardZone(g, zone) {
     g.save();
     g.setLineDash([8, 7]);
@@ -383,7 +359,6 @@ export class Renderer {
     label(g, 'GUARD ZONE', zone.x, zone.y - zone.h / 2 - 10, '#8a5a00', 12, 'center', 800);
     g.restore();
   }
-
   drawTrails(g, state) {
     for (const t of state.trails) {
       const a = clamp(t.life / 2.6, 0, 1) * (t.brushed ? 0.72 : 0.18);
@@ -402,11 +377,9 @@ export class Renderer {
       g.restore();
     }
   }
-
   drawAim(g, state) {
     const { broom, predicted, spin } = state.aim;
     const team = TEAMS[state.turnTeam];
-    // Thrower crouched in the hack behind the stone.
     this.drawThrower(g, HACK.x - 46, HACK.y + 8, team, state.time);
     this.drawStone(g, {
       id: 999, team: state.turnTeam, x: HACK.x, y: HACK.y,
@@ -458,7 +431,6 @@ export class Renderer {
       g.restore();
     }
     this.drawSkip(g, broom, team, state.time);
-    // Curl arrow beside the stone in the hack.
     const dir = spin >= 0 ? 1 : -1;
     g.save();
     g.strokeStyle = team.handle;
@@ -480,7 +452,6 @@ export class Renderer {
     label(g, spin >= 0 ? 'IN-TURN' : 'OUT-TURN', HACK.x, HACK.y + 54, '#33566e', 11, 'center', 700);
     g.restore();
   }
-
   // The skip standing at the broom, calling the line.
   drawSkip(g, broom, team, time) {
     if (!broom) return;
@@ -507,9 +478,7 @@ export class Renderer {
     g.stroke();
     g.restore();
   }
-
   drawThrower(g, x, y, team, time) {
-    // Crouched delivery pose: low hips, one leg trailing, hand on handle.
     g.save();
     g.translate(x, y);
     g.scale(1.3, 1.3);
@@ -526,7 +495,6 @@ export class Renderer {
     g.fillStyle = '#14242f';
     g.beginPath(); g.ellipse(x + 17, y + 17, 7, 3.4, 0, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.ellipse(x - 25, y + 15, 7, 3.4, 0, 0, Math.PI * 2); g.fill();
-    // Jacket torso leaning over the stone.
     g.beginPath();
     g.moveTo(x - 8, y + 6);
     g.lineTo(x + 16, y - 8 + Math.sin(time * 2.4) * 1.2);
@@ -538,7 +506,6 @@ export class Renderer {
     g.strokeStyle = team.accent;
     g.lineWidth = 3;
     line(g, x - 2, y + 4, x + 18, y - 6);
-    // Arm reaching to the handle, head with cap.
     g.strokeStyle = team.handleDark;
     g.lineWidth = 5.5;
     line(g, x + 18, y - 4, x + 32, y + 2);
@@ -555,8 +522,6 @@ export class Renderer {
     g.fill();
     g.restore();
   }
-
-  // A proper little curler: jacket, trousers, shoes, cap, arms.
   drawFigure(g, x, y, team, pose = {}) {
     const lean = pose.lean ?? 4;
     const stride = pose.stride ?? 10;
@@ -565,7 +530,6 @@ export class Renderer {
     g.ellipse(x + 2, y + 19, 16, 6, 0, 0, Math.PI * 2);
     g.fillStyle = 'rgba(18,48,72,0.28)';
     g.fill();
-    // Trousers in a skating stride, with shoes.
     g.strokeStyle = '#22384c';
     g.lineWidth = 6.5;
     g.lineCap = 'round';
@@ -574,7 +538,6 @@ export class Renderer {
     g.fillStyle = '#14242f';
     g.beginPath(); g.ellipse(x - stride - 2, y + 18, 6.5, 3.2, 0, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.ellipse(x + stride + 4, y + 16, 6.5, 3.2, 0, 0, Math.PI * 2); g.fill();
-    // Jacket: a tapered torso with a team stripe and zip.
     g.beginPath();
     g.moveTo(x - 8, y + 5);
     g.lineTo(x + lean - 7, y - 17);
@@ -593,7 +556,6 @@ export class Renderer {
     g.strokeStyle = 'rgba(255,255,255,0.75)';
     g.lineWidth = 1.6;
     line(g, x + lean + 1, y - 16, x + 1, y + 4);
-    // Head, hair and cap with brim.
     g.beginPath();
     g.arc(x + lean + 2, y - 25, 7.8, 0, Math.PI * 2);
     g.fillStyle = '#f0c8a4';
@@ -609,7 +571,6 @@ export class Renderer {
     roundRect(g, x + lean + 6, y - 28, 9, 3.4, 1.7);
     g.fillStyle = team.handleDark;
     g.fill();
-    // Arms: to a target point if given, else down the broom shaft.
     if (pose.armTo) {
       g.strokeStyle = team.handleDark;
       g.lineWidth = 5;
@@ -621,14 +582,12 @@ export class Renderer {
     }
     g.restore();
   }
-
   drawStone(g, stone, state, allStones) {
     const team = TEAMS[stone.team];
     const counting = countingStones(allStones || state.stones);
     const isShot = counting.shot === stone;
     g.save();
     g.translate(stone.x, stone.y);
-    // Elastic pop in the instant after a collision, scaled by impact.
     if (stone.pop) {
       const age = stone.popAge || 0;
       const s = 1 + 0.15 * stone.pop * Math.exp(-age * 9) * Math.cos(age * 40);
@@ -712,7 +671,6 @@ export class Renderer {
     g.arc(0, 0, 2.4, 0, Math.PI * 2);
     g.fillStyle = '#eef6fa';
     g.fill();
-    // Contact flash: both stones light up for a beat after a hit.
     if (stone.flash > 0.02) {
       g.beginPath();
       g.arc(0, 0, STONE_RADIUS, 0, Math.PI * 2);
@@ -728,7 +686,6 @@ export class Renderer {
     }
     g.restore();
   }
-
   drawSweepers(g, state) {
     const { stone, sweeping, team } = state.sliding;
     if (!stone || stone.removed) return;
@@ -747,7 +704,6 @@ export class Renderer {
       label(g, 'SWEEP!', stone.x, stone.y - 60, '#0f5d78', 17, 'center', 800);
     }
   }
-
   drawReplaySweepers(g, state) {
     const frame = state.replayFrame;
     const stone = frame.stones[frame.slidingIndex];
@@ -763,7 +719,6 @@ export class Renderer {
         TEAMS[stone.team], state.time, ux, uy, -uy, ux);
     }
   }
-
   drawSweeper(g, x, y, stone, side, sweeping, team, time, ux, uy, px, py) {
     const scrub = sweeping ? Math.sin(time * 26 + side * 2) * 9 : Math.sin(time * 5 + side) * 2;
     const brushX = stone.x + ux * 33 + px * (side * 13 + scrub);
@@ -793,13 +748,11 @@ export class Renderer {
     }
     g.restore();
   }
-
   drawSparks(g, state) {
     g.save();
     g.lineCap = 'round';
     for (const s of state.sparks) {
       const a = clamp(s.life, 0, 1);
-      // Motion streak behind each spark, then a bright head.
       g.globalAlpha = a * 0.75;
       g.strokeStyle = s.colour || '#ffffff';
       g.lineWidth = Math.max(1, (s.size || 2.2) * 0.65);
@@ -812,16 +765,12 @@ export class Renderer {
     }
     g.restore();
   }
-
   // Collision shockwaves: an expanding ring, a white-hot contact flash and,
-  // on heavy hits, a starburst — all scaled by impact strength so a light
-  // tap and a firm takeout read completely differently.
   drawImpacts(g, state) {
     for (const im of state.impacts || []) {
       const t = clamp(im.age / im.life, 0, 1);
       const strength = im.strength;
       g.save();
-      // Contact flash.
       const flashR = 24 + 52 * strength;
       const grad = g.createRadialGradient(im.x, im.y, 1, im.x, im.y, flashR);
       grad.addColorStop(0, `rgba(255,255,255,${(0.9 * (1 - t) * (1 - t)).toFixed(3)})`);
@@ -844,7 +793,6 @@ export class Renderer {
         g.stroke();
       }
       g.globalAlpha = 1;
-      // Starburst spikes on heavy hits.
       if (strength > 0.42) {
         const len = (30 + 74 * strength) * (1 - t * 0.45);
         g.strokeStyle = '#ffffff';
@@ -862,7 +810,6 @@ export class Renderer {
       g.restore();
     }
   }
-
   drawParticles(g, state) {
     for (const p of state.particles) {
       const a = clamp(p.life / (p.maxLife || 1), 0, 1);
@@ -875,8 +822,6 @@ export class Renderer {
       g.restore();
     }
   }
-
-  // ---- title menu -------------------------------------------------------------
   drawMenu(g, state) {
     const t = state.time;
     const sky = g.createLinearGradient(0, 0, 0, VIEW.height);
@@ -886,7 +831,6 @@ export class Renderer {
     sky.addColorStop(1, '#0a2438');
     g.fillStyle = sky;
     g.fillRect(0, 0, VIEW.width, VIEW.height);
-
     for (const s of this.stars) {
       g.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.tw));
       g.beginPath();
@@ -895,7 +839,6 @@ export class Renderer {
       g.fill();
     }
     g.globalAlpha = 1;
-
     // Aurora curtains over the northern ice.
     for (let i = 0; i < 4; i++) {
       const colours = ['64,224,178', '84,200,255', '190,120,255', '64,224,178'][i];
@@ -916,8 +859,6 @@ export class Renderer {
       g.fillStyle = grad;
       g.fill();
     }
-
-    // Snowy mountain silhouettes and the frozen lake below.
     this.drawMountains(g, 560, '#173c56', 90, 7);
     this.drawMountains(g, 610, '#102f47', 64, 13);
     const lake = g.createLinearGradient(0, 612, 0, 800);
@@ -931,7 +872,6 @@ export class Renderer {
       g.fillStyle = `rgba(${i % 3 ? '64,224,178' : '190,120,255'},${0.05 + 0.04 * Math.sin(t * 1.3 + i)})`;
       g.fillRect(x, 626 + (i * 29) % 150, w, 3);
     }
-    // A house painted on the lake ice, bottom centre.
     g.save();
     g.translate(640, 754);
     g.scale(0.85, 0.34);
@@ -943,16 +883,10 @@ export class Renderer {
         g.fill();
       });
     g.restore();
-
-    // Title block.
     label(g, 'AURORA HOUSE', 640, 118, INK, 76, 'center', 800);
     label(g, 'C U R L I N G', 640, 160, '#7fe3f0', 30, 'center', 800);
-    label(g, 'Ride the aurora ribbons — living northern ice bends every stone',
-      640, 196, '#cfeaf5', 19, 'center', 650);
-    label(g, '3 modes · 6 shot challenges · 18 stars · coin-toss hammer · fresh ice every restart',
-      640, 224, DIM, 15, 'center', 600);
-
-    // Mode cards.
+    label(g, 'Championship Tour — ride the aurora ribbons, survive the storm ends', 640, 196, '#cfeaf5', 19, 'center', 650);
+    label(g, '4 rival skips · 4 venues · 6 challenges · 18 stars · aurora-storm ends · live commentary', 640, 224, '#ffe1a0', 16, 'center', 750);
     for (const b of state.buttons.filter((b) => b.group === 'mode')) {
       this.drawModeCard(g, b, state);
     }
@@ -963,31 +897,46 @@ export class Renderer {
     for (const b of state.buttons.filter((b) => b.group === 'title' && b.id !== 'play' && b.id !== 'help')) {
       this.drawButton(g, b, state);
     }
-    if (state.menuMode !== 'challenge') {
+    if (state.menuMode === 'tour') {
+      // Tour progress: four stops, beaten / next / locked at a glance.
+      label(g, 'CHAMPIONSHIP TOUR — BEAT EACH SKIP TO UNLOCK THE NEXT VENUE', 70, 408, DIM, 12, 'left', 800);
+      SKIPS.forEach((skip, i) => {
+        const x = 70 + i * 296;
+        const beaten = state.tour.beaten.includes(i);
+        const locked = i >= state.tour.unlocked;
+        roundRect(g, x, 420, 278, 62, 12);
+        g.fillStyle = beaten ? 'rgba(64,224,178,0.16)' : locked ? 'rgba(10,32,52,0.85)' : 'rgba(255,196,64,0.14)';
+        g.fill();
+        g.strokeStyle = beaten ? 'rgba(64,224,178,0.7)' : locked ? 'rgba(140,205,238,0.25)' : GOLD;
+        g.lineWidth = 1.6;
+        g.stroke();
+        label(g, `${i + 1}. ${skip.name}`, x + 16, 446, locked ? DIM : INK, 15, 'left', 800);
+        label(g, locked ? '🔒 locked' : beaten ? `✓ beaten · ${VENUES[i].name}` : `▶ next · ${VENUES[i].name}`,
+          x + 16, 468, beaten ? '#8ff5d2' : locked ? DIM : '#ffe1a0', 11.5, 'left', 700);
+      });
+      label(g, state.tour.champion ? '🏆 Aurora Crown champion — defend the trophy any time.'
+        : 'One aurora-storm end per match · losing a stage costs nothing — retry freely.',
+      70, 512, '#cfeaf5', 14.5, 'left', 600);
+    } else if (state.menuMode !== 'challenge') {
       label(g, 'ENDS', 70, 408, DIM, 12, 'left', 800);
       label(g, state.menuMode === 'match' ? 'DIFFICULTY — SIGRID FROST' : 'PLAYERS', 540, 408, DIM, 12, 'left', 800);
-      label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style}`, 70, 512, '#cfeaf5', 14.5, 'left', 600);
+      label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style} One aurora-storm end per match.`, 70, 512, '#cfeaf5', 14.5, 'left', 600);
     }
-
     // Career strip and play button.
     const career = state.career;
     const totalStars = Object.values(career.stars).reduce((a, b) => a + b, 0);
     panel(g, 290, 566, 560, 62);
     label(g, 'CAREER', 316, 592, DIM, 11, 'left', 800);
-    label(g, career.matches
-      ? `${career.wins}W – ${career.losses}L – ${career.draws}D · ${career.takeouts} takeouts`
-      : 'No matches yet — Sigrid is waiting.',
+    label(g, career.matches ? `${career.wins}W – ${career.losses}L – ${career.draws}D · ${career.takeouts} takeouts` : 'No matches yet — Sigrid is waiting.',
     316, 616, INK, 16, 'left', 700);
-    label(g, `★ ${totalStars} / 18`, 824, 610, GOLD, 22, 'right', 800);
+    label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars} / 18`, 824, 610, GOLD, 22, 'right', 800);
     for (const b of state.buttons.filter((b) => b.id === 'play' || b.id === 'help')) {
       this.drawButton(g, b, state);
     }
-    label(g, 'Mouse aims the broom · hold & release sets weight · A/D turn · hold to sweep · V replay · Esc menu',
-      640, 672, 'rgba(207,234,245,0.85)', 14, 'center', 600);
-    label(g, 'Impact shockwaves and ice spray on every hit · cold ribbons run long, warm ones check stones up',
+    label(g, 'Mouse aims the broom · hold & release sets weight · A/D turn · hold to sweep · V replay · Esc menu', 640, 672, 'rgba(207,234,245,0.85)', 14, 'center', 600);
+    label(g, '⚡ Aurora-storm ends widen the ribbons (friction ×0.88 · curl ×1.35) · live commentary ticker on every sheet',
       640, 696, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
   }
-
   drawMountains(g, baseY, colour, height, seedN) {
     const rng = makeRng(seedN * 131);
     g.beginPath();
@@ -1007,7 +956,6 @@ export class Renderer {
     g.closePath();
     g.fillStyle = colour;
     g.fill();
-    // Snow caps.
     g.fillStyle = 'rgba(230,244,250,0.55)';
     for (const [px, py] of peaks) {
       g.beginPath();
@@ -1021,7 +969,6 @@ export class Renderer {
       g.fill();
     }
   }
-
   drawModeCard(g, b, state) {
     const hover = state.hoverId === b.id;
     roundRect(g, b.x, b.y, b.w, b.h, 16);
@@ -1033,18 +980,16 @@ export class Renderer {
     g.strokeStyle = b.active ? GOLD : hover ? 'rgba(160,220,245,0.8)' : 'rgba(140,205,238,0.35)';
     g.lineWidth = b.active ? 3 : 1.6;
     g.stroke();
-    const icons = { match: 'VS', challenge: '★', '2p': '2P' };
+    const icons = { tour: '🏆', match: 'VS', challenge: '★', '2p': '2P' };
     g.beginPath();
     g.arc(b.x + 44, b.y + 44, 27, 0, Math.PI * 2);
     g.fillStyle = b.active ? 'rgba(255,196,64,0.92)' : 'rgba(120,190,225,0.22)';
     g.fill();
     label(g, icons[b.mode], b.x + 44, b.y + 52, b.active ? '#17334a' : INK, 19, 'center', 800);
-    label(g, b.title, b.x + 86, b.y + 42, INK, 27, 'left', 800);
+    label(g, b.title, b.x + 86, b.y + 42, INK, b.title.length > 9 ? 21 : 27, 'left', 800);
     label(g, b.sub, b.x + 86, b.y + 68, '#7fe3f0', 15, 'left', 700);
     wrapText(g, b.detail, b.x + 24, b.y + 100, b.w - 44, 19, DIM, 13.5, 600);
-    if (b.active) label(g, 'SELECTED', b.x + b.w - 20, b.y + 30, GOLD, 11, 'right', 800);
   }
-
   drawChallengeButton(g, b, state) {
     const hover = state.hoverId === b.id;
     roundRect(g, b.x, b.y, b.w, b.h, 12);
@@ -1055,11 +1000,8 @@ export class Renderer {
     g.stroke();
     label(g, b.label, b.x + 18, b.y + 26, INK, 16.5, 'left', 800);
     label(g, b.sub, b.x + 18, b.y + 48, DIM, 12, 'left', 600);
-    label(g, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), b.x + b.w - 16, b.y + 30,
-      b.stars ? GOLD : 'rgba(159,195,212,0.6)', 17, 'right', 800);
+    label(g, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), b.x + b.w - 16, b.y + 30, b.stars ? GOLD : 'rgba(159,195,212,0.6)', 17, 'right', 800);
   }
-
-  // ---- scoreboard, side rail, bottom bar -----------------------------------
   drawScoreboard(g, state) {
     panel(g, 40, 16, 1028, 118);
     if (state.mode === 'challenge' && state.challenge) {
@@ -1073,12 +1015,15 @@ export class Renderer {
       label(g, state.iceSummary, 700, 116, DIM, 13, 'left', 700);
       return;
     }
-    // Compact title block on the left; the big score owns the centre so the
     // match score reads at a glance, even on a phone preview.
     label(g, 'AURORA HOUSE', 66, 46, INK, 20, 'left', 800);
-    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : `vs ${RIVAL.name}`, 67, 68, '#7fe3f0', 12, 'left', 700);
-    label(g, `${state.difficultyLabel} · ${state.endsTotal} ENDS`, 67, 88, DIM, 11.5, 'left', 600);
-
+    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : state.mode === 'tour' ? `vs ${state.skip.name}` : `vs ${RIVAL.name}`, 67, 68, '#7fe3f0', 12, 'left', 700);
+    label(g, state.mode === 'tour' ? `${state.venue.name} · ${state.endsTotal} ENDS` : `${state.difficultyLabel} · ${state.endsTotal} ENDS`, 67, 88, DIM, 11, 'left', 600);
+    if (state.storm) {
+      label(g, '⚡ STORM END', 67, 110, '#8ff5d2', 12.5, 'left', 800);
+    } else if (state.stormEnd && state.end < state.stormEnd) {
+      label(g, `⚡ storm: end ${state.stormEnd}`, 67, 110, 'rgba(143,245,210,0.75)', 11.5, 'left', 700);
+    }
     const [nameA, nameB] = state.teamNames;
     const [totalA, totalB] = state.totals;
     const leader = totalA === totalB ? -1 : (totalA > totalB ? 0 : 1);
@@ -1094,27 +1039,23 @@ export class Renderer {
     label(g, nameA, cx - 70, 66, leader === 0 ? GOLD : TEAMS[0].accent, 23, 'right', 800);
     label(g, `${totalA} : ${totalB}`, cx, 74, INK, 48, 'center', 800);
     label(g, nameB, cx + 70, 66, leader === 1 ? GOLD : TEAMS[1].accent, 23, 'left', 800);
-    label(g, leader === -1 ? 'TIED' : `${state.teamNames[leader]} LEADS`, cx, 98,
-      leader === -1 ? DIM : GOLD, 11, 'center', 800);
-
-    // Per-end mini table on one line under the big score.
+    label(g, leader === -1 ? 'TIED' : `${state.teamNames[leader]} LEADS`, cx, 98, leader === -1 ? DIM : GOLD, 11, 'center', 800);
     const ends = state.endsTotal;
     const lineFor = (t) => Array.from({ length: ends }, (_, e) =>
       state.scores[e] ? String(state.scores[e][t]) : '·').join('  ');
     label(g, 'ENDS', 318, 122, DIM, 10.5, 'left', 700);
     label(g, `${TEAMS[0].short}  ${lineFor(0)}`, 372, 122, TEAMS[0].accent, 13, 'left', 750);
-    label(g, `${TEAMS[1].short}  ${lineFor(1)}`, 372 + 150 + ends * 22, 122, TEAMS[1].accent, 13, 'left', 750);
-
+    label(g, `${state.mode === 'tour' ? state.skip.short.slice(0, 3) : TEAMS[1].short}  ${lineFor(1)}`, 372 + 150 + ends * 22, 122, TEAMS[1].accent, 13, 'left', 750);
     const rx = 878;
     label(g, `END ${Math.min(state.end, state.endsTotal)} / ${state.endsTotal}`, rx, 50, INK, 21, 'left', 800);
     const hammerTeam = TEAMS[state.hammer];
-    roundRect(g, rx, 62, 168, 30, 8);
+    roundRect(g, rx, 62, 176, 30, 8);
     g.fillStyle = 'rgba(255,196,64,0.15)';
     g.fill();
     g.strokeStyle = 'rgba(255,196,64,0.55)';
     g.stroke();
     drawHammer(g, rx + 18, 77);
-    label(g, `${hammerTeam.name} HAMMER`, rx + 34, 82, '#ffd97a', 13, 'left', 800);
+    label(g, `${state.teamNames[state.hammer]} HAMMER`, rx + 34, 82, '#ffd97a', 12.5, 'left', 800);
     TEAMS.forEach((team, t) => {
       const left = state.stonesPerTeam - state.thrown[t];
       for (let i = 0; i < state.stonesPerTeam; i++) {
@@ -1128,7 +1069,6 @@ export class Renderer {
       }
     });
   }
-
   drawSideRail(g, state) {
     panel(g, 1082, 16, 182, 706);
     label(g, 'THE HOUSE', 1173, 38, INK, 13.5, 'center', 800);
@@ -1136,22 +1076,19 @@ export class Renderer {
     const counting = countingStones(state.stones);
     const text = counting.team === -1
       ? 'House is empty'
-      : `${TEAMS[counting.team].name} counting ${counting.count}`;
+      : `${state.teamNames[counting.team]} counting ${counting.count}`;
     label(g, text, 1173, 192, counting.team === -1 ? DIM : TEAMS[counting.team].accent, 13.5, 'center', 800);
-
     // Ice condition + aurora ribbons: the living-ice readout.
     roundRect(g, 1094, 202, 158, 56, 10);
-    g.fillStyle = 'rgba(64,224,178,0.10)';
+    g.fillStyle = state.storm ? 'rgba(64,224,178,0.22)' : 'rgba(64,224,178,0.10)';
     g.fill();
-    g.strokeStyle = 'rgba(64,224,178,0.45)';
-    g.lineWidth = 1.3;
+    g.strokeStyle = state.storm ? '#64e0b2' : 'rgba(64,224,178,0.45)';
+    g.lineWidth = state.storm ? 2.2 : 1.3;
     g.stroke();
-    label(g, state.ice.condition.label, 1173, 222, '#8ff5d2', 13.5, 'center', 800);
-    label(g, `friction ×${state.ice.condition.friction.toFixed(2)} · curl ×${state.ice.condition.curl.toFixed(2)}`,
-      1173, 240, DIM, 11, 'center', 650);
-    label(g, state.ice.ribbons.map((r) => RIBBON_KINDS[r.kind].label.replace(' RIBBON', '')).join(' + ') + ' RIBBON' + (state.ice.ribbons.length > 1 ? 'S' : ''),
-      1173, 254, '#cfeaf5', 10.5, 'center', 700);
-
+    label(g, state.storm ? '⚡ AURORA STORM' : state.ice.condition.label, 1173, 222, '#8ff5d2', 13, 'center', 800);
+    label(g, `friction ×${state.ice.env.friction.toFixed(2)} · curl ×${state.ice.env.curl.toFixed(2)}`, 1173, 240, DIM, 11, 'center', 650);
+    label(g, `${state.ice.ribbons.length} ribbons · ` + state.ice.ribbons.map((r) => RIBBON_KINDS[r.kind].label[0]).join('+') + '',
+    1173, 254, '#cfeaf5', 10.5, 'center', 700);
     // Tactical panel: skip's suggestion and predicted counting.
     label(g, 'TACTICS', 1098, 276, DIM, 10.5, 'left', 800);
     if (state.suggestion && (state.phase === 'aim' || state.phase === 'charge')) {
@@ -1160,7 +1097,7 @@ export class Renderer {
       if (pc) {
         const pred = pc.team === -1
           ? 'Preview: house empty'
-          : `Preview: ${TEAMS[pc.team].name} counts ${pc.count}`;
+          : `Preview: ${state.teamNames[pc.team]} counts ${pc.count}`;
         label(g, pred, 1098, 293 + lines * 15 + 3, pc.team === state.turnTeam ? '#8ff5d2' : '#ffb0a0', 11.5, 'left', 750);
       }
     } else if (state.mode === 'challenge' && state.challenge) {
@@ -1168,7 +1105,6 @@ export class Renderer {
     } else {
       wrapText(g, state.ice.condition.note, 1098, 294, 152, 16, DIM, 12, 600);
     }
-
     for (const b of state.buttons.filter((b) => b.group === 'call')) {
       const suggested = state.suggestion && state.suggestion.call === b.id.slice(5)
         && (state.phase === 'aim' || state.phase === 'charge');
@@ -1180,7 +1116,6 @@ export class Renderer {
       this.drawButton(g, b, state);
     }
   }
-
   drawHouseInset(g, state, cx, cy, scale) {
     g.save();
     g.translate(cx, cy);
@@ -1222,7 +1157,6 @@ export class Renderer {
     }
     g.restore();
   }
-
   drawButton(g, b, state) {
     const hover = state.hoverId === b.id;
     roundRect(g, b.x, b.y, b.w, b.h, 9);
@@ -1234,39 +1168,35 @@ export class Renderer {
     g.strokeStyle = active ? '#ffe1a0' : 'rgba(160,220,245,0.4)';
     g.lineWidth = 1.4;
     g.stroke();
-    label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 + 5,
-      active ? '#17334a' : b.disabled ? 'rgba(234,246,251,0.4)' : INK,
-      b.fontSize || 13, 'center', 800);
+    label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 + 5, active ? '#17334a' : b.disabled ? 'rgba(234,246,251,0.4)' : INK, b.fontSize || 13, 'center', 800);
   }
-
   drawBottomBar(g, state) {
-    panel(g, 40, 734, 1224, 54);
-    label(g, state.instruction, 62, 768, INK, 15.5, 'left', 650);
+    panel(g, 40, 728, 1224, 64);
+    label(g, state.instruction, 62, 754, INK, 15.5, 'left', 650);
+    this.drawTicker(g, state);
     if (state.phase === 'aim' || state.phase === 'charge') {
       this.drawWeightMeter(g, state);
     } else if (state.phase === 'replay' && state.replay) {
       const w = 420;
       const x = 800;
-      label(g, 'REPLAY', x, 756, '#7fe3f0', 11, 'left', 800);
-      roundRect(g, x, 762, w, 9, 4.5);
+      label(g, 'REPLAY', x, 744, '#7fe3f0', 11, 'left', 800);
+      roundRect(g, x, 750, w, 9, 4.5);
       g.fillStyle = 'rgba(120,190,225,0.25)';
       g.fill();
-      roundRect(g, x, 762, Math.max(9, w * clamp(state.replay.time / state.replay.duration, 0, 1)), 9, 4.5);
+      roundRect(g, x, 750, Math.max(9, w * clamp(state.replay.time / state.replay.duration, 0, 1)), 9, 4.5);
       g.fillStyle = '#64e0b2';
       g.fill();
     } else if (state.phase === 'sliding' && state.sliding) {
       const team = TEAMS[state.sliding.team];
       const pace = Math.round(Math.hypot(state.sliding.stone.vx, state.sliding.stone.vy));
-      label(g, state.sliding.sweeping ? 'SWEEPING — line held' : `PACE ${pace}`,
-        1244, 768, team.accent, 15, 'right', 750);
-    } else if (state.rivalLine && state.mode === 'match' && state.phase === 'aiAim') {
-      label(g, state.rivalLine, 1244, 768, '#9fc3d4', 13.5, 'right', 600);
+      label(g, state.sliding.sweeping ? 'SWEEPING — line held' : `PACE ${pace}`, 1244, 754, team.accent, 15, 'right', 750);
+    } else if (state.rivalLine && (state.mode === 'match' || state.mode === 'tour') && state.phase === 'aiAim') {
+      label(g, state.rivalLine, 1244, 754, '#9fc3d4', 13, 'right', 600);
     }
   }
-
   drawWeightMeter(g, state) {
     const x = 700;
-    const y = 744;
+    const y = 738;
     const w = 520;
     const h = 17;
     label(g, 'WEIGHT', x, y - 7, DIM, 10.5, 'left', 700);
@@ -1310,7 +1240,6 @@ export class Renderer {
       g.fill();
     }
   }
-
   drawReplayBadge(g, state) {
     roundRect(g, 52, 146, 150, 34, 9);
     g.fillStyle = 'rgba(8,28,44,0.88)';
@@ -1324,7 +1253,6 @@ export class Renderer {
     g.fill();
     label(g, 'REPLAY', 90, 169, INK, 15, 'left', 800);
   }
-
   drawBanner(g, state) {
     const { title, sub, team } = state.banner;
     g.save();
@@ -1339,13 +1267,11 @@ export class Renderer {
     if (sub) label(g, sub, 640, 268, DIM, 15, 'center', 600);
     g.restore();
   }
-
   careerLine(state) {
     const c = state.career;
     const stars = Object.values(c.stars).reduce((a, b) => a + b, 0);
     return `Career ${c.wins}W–${c.losses}L–${c.draws}D · ★ ${stars}/18 · ${c.takeouts} takeouts`;
   }
-
   achievements(state) {
     const c = state.career;
     const stars = Object.values(c.stars).reduce((a, b) => a + b, 0);
@@ -1357,21 +1283,19 @@ export class Renderer {
       ['Challenge Star', stars >= 9],
     ];
   }
-
   drawEndSummary(g, state) {
     const s = state.endResult;
     g.fillStyle = 'rgba(5,18,30,0.45)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 390, 222, 500, 330);
     label(g, `END ${s.end} COMPLETE`, 640, 272, DIM, 15, 'center', 700);
-    const title = s.team === -1 ? 'BLANK END' : `${TEAMS[s.team].name} +${s.count}`;
+    const title = s.team === -1 ? 'BLANK END' : `${state.teamNames[s.team]} +${s.count}`;
     label(g, title, 640, 322, s.team === -1 ? INK : TEAMS[s.team].accent, 44, 'center', 800);
     label(g, s.note, 640, 354, DIM, 15, 'center', 600);
-    label(g, `EMBER ${state.totals[0]}  —  ${state.totals[1]} GLACIER`, 640, 398, INK, 22, 'center', 800);
-    label(g, s.team === -1
-      ? `${TEAMS[state.hammer].name} keeps the hammer`
-      : `${TEAMS[state.hammer].name} has the hammer next end`, 640, 428, '#ffd97a', 14.5, 'center', 700);
-    if (state.mode === 'match' && state.rivalLine) {
+    label(g, `${state.teamNames[0]} ${state.totals[0]}  —  ${state.totals[1]} ${state.teamNames[1]}`, 640, 398, INK, 22, 'center', 800);
+    label(g, s.team === -1 ? `${state.teamNames[state.hammer]} keeps the hammer`
+      : `${state.teamNames[state.hammer]} has the hammer next end`, 640, 428, '#ffd97a', 14.5, 'center', 700);
+    if ((state.mode === 'match' || state.mode === 'tour') && state.rivalLine) {
       label(g, state.rivalLine, 640, 458, '#9fc3d4', 13.5, 'center', 600);
     }
     label(g, this.careerLine(state), 640, 486, DIM, 13, 'center', 650);
@@ -1379,62 +1303,466 @@ export class Renderer {
       this.drawButton(g, b, state);
     }
   }
-
   drawMatchSummary(g, state) {
     const winner = state.totals[0] === state.totals[1] ? -1 : state.totals[0] > state.totals[1] ? 0 : 1;
     g.fillStyle = 'rgba(5,18,30,0.55)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
-    panel(g, 360, 196, 560, 380);
-    label(g, 'MATCH RESULT', 640, 248, DIM, 15, 'center', 700);
-    label(g, winner === -1 ? 'A DRAW' : `${state.teamNames[winner].split(' ·')[0]} WINS`, 640, 300,
-      winner === -1 ? INK : TEAMS[winner].accent, 46, 'center', 800);
-    label(g, `EMBER ${state.totals[0]}  —  ${state.totals[1]} GLACIER`, 640, 346, INK, 24, 'center', 800);
-    label(g, winner === 0 ? 'The club trophy stays with Ember tonight.'
-      : winner === 1 ? 'Sigrid takes the trophy. Run it back?'
-        : 'Honours even on the Aurora ice.', 640, 380, DIM, 15, 'center', 600);
-    label(g, this.careerLine(state), 640, 418, '#cfeaf5', 14.5, 'center', 700);
-    const badges = this.achievements(state);
+    panel(g, 340, 180, 600, 396);
+    const tour = state.mode === 'tour';
+    const champion = tour && state.tourResult && state.tourResult.champion;
+    label(g, tour ? `CHAMPIONSHIP TOUR · ${state.venue.name}` : 'MATCH RESULT', 640, 224, DIM, 14, 'center', 700);
+    if (champion) this.drawTrophy(g, 640, 292, 1.15);
+    label(g, champion ? '🏆 AURORA CROWN CHAMPION' : winner === -1 ? 'A DRAW' : `${state.teamNames[winner].split(' ·')[0]} WINS`, 640, champion ? 368 : 300,
+    winner === -1 ? INK : champion ? GOLD : TEAMS[winner].accent, champion ? 36 : 46, 'center', 800);
+    label(g, `${state.teamNames[0]} ${state.totals[0]}  —  ${state.totals[1]} ${state.teamNames[1]}`, 640, champion ? 402 : 346, INK, 24, 'center', 800);
+    label(g, champion ? 'Ember lifts the Aurora Crown trophy under the storm lights.' : tour && state.tourResult && state.tourResult.unlockedNext
+        ? `🔓 Unlocked: ${SKIPS[state.tourStage + 1].name} at ${VENUES[state.tourStage + 1].name}`
+        : tour && winner === 1 ? `${state.skip.name} holds the venue. Retry — losing costs nothing.`
+          : winner === 0 ? 'The club trophy stays with Ember tonight.'
+            : winner === 1 ? 'Sigrid takes the trophy. Run it back?'
+              : 'Honours even on the Aurora ice.', 640, champion ? 428 : 380, DIM, 15, 'center', 600);
+    label(g, this.careerLine(state), 640, 452, '#cfeaf5', 14.5, 'center', 700);
+    if (tour && state.rivalLine) label(g, state.rivalLine, 640, 476, '#9fc3d4', 13, 'center', 600);
+    const badges = tour ? [] : this.achievements(state);
     badges.forEach(([name, earned], i) => {
       const x = 640 + (i - (badges.length - 1) / 2) * 104;
       g.beginPath();
-      g.arc(x, 452, 17, 0, Math.PI * 2);
+      g.arc(x, 488, 15, 0, Math.PI * 2);
       g.fillStyle = earned ? 'rgba(255,196,64,0.92)' : 'rgba(120,190,225,0.16)';
       g.fill();
-      label(g, earned ? '★' : '☆', x, 459, earned ? '#17334a' : DIM, 17, 'center', 800);
-      label(g, name, x, 486, earned ? INK : DIM, 10, 'center', 700);
+      label(g, earned ? '★' : '☆', x, 494, earned ? '#17334a' : DIM, 15, 'center', 800);
+      label(g, name, x, 514, earned ? INK : DIM, 9.5, 'center', 700);
     });
     for (const b of state.buttons.filter((b) => b.group === 'summary')) {
       this.drawButton(g, b, state);
     }
   }
-
   drawChallengeResult(g, state) {
     const { def, result } = state.challenge;
     g.fillStyle = 'rgba(5,18,30,0.45)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 380, 222, 520, 330);
     label(g, def.name.toUpperCase(), 640, 272, DIM, 15, 'center', 700);
-    label(g, result.success ? 'CHALLENGE COMPLETE' : 'NOT THIS TIME', 640, 320,
-      result.success ? '#8ff5d2' : '#ffb0a0', 36, 'center', 800);
-    label(g, '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars), 640, 376,
-      result.stars ? GOLD : DIM, 44, 'center', 800);
+    label(g, result.success ? 'CHALLENGE COMPLETE' : 'NOT THIS TIME', 640, 320, result.success ? '#8ff5d2' : '#ffb0a0', 36, 'center', 800);
+    label(g, '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars), 640, 376, result.stars ? GOLD : DIM, 44, 'center', 800);
     wrapText(g, result.detail, 640, 412, 440, 21, INK, 15.5, 600, 'center');
     const best = state.career.stars[def.id] || 0;
-    label(g, `Best on this challenge: ${'★'.repeat(best)}${'☆'.repeat(3 - best)}   ·   ${this.careerLine(state)}`,
-      640, 486, DIM, 13, 'center', 650);
+    label(g, `Best on this challenge: ${'★'.repeat(best)}${'☆'.repeat(3 - best)}   ·   ${this.careerLine(state)}`, 640, 486, DIM, 13, 'center', 650);
     for (const b of state.buttons.filter((b) => b.group === 'summary')) {
       this.drawButton(g, b, state);
     }
   }
-
+  // ---- Championship Tour map ---------------------------------------------
+  drawTourMap(g, state) {
+    const t = state.time;
+    const sky = g.createLinearGradient(0, 0, 0, VIEW.height);
+    sky.addColorStop(0, '#04101f');
+    sky.addColorStop(0.5, '#0a2438');
+    sky.addColorStop(1, '#0d2c42');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, VIEW.width, VIEW.height);
+    for (const s of this.stars) {
+      g.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.tw));
+      g.beginPath();
+      g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      g.fillStyle = '#dff2ff';
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) {
+      const colours = ['64,224,178', '84,200,255', '190,120,255'][i];
+      g.beginPath();
+      for (let x = -40; x <= VIEW.width + 40; x += 20) {
+        const y = 36 + i * 30 + Math.sin(x / 260 + t * 0.4 + i * 1.6) * 22;
+        x === -40 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      for (let x = VIEW.width + 40; x >= -40; x -= 20) {
+        g.lineTo(x, 96 + i * 30 + Math.sin(x / 260 + t * 0.4 + i * 1.6) * 22);
+      }
+      g.closePath();
+      const grad = g.createLinearGradient(0, 16 + i * 26, 0, 150 + i * 26);
+      grad.addColorStop(0, `rgba(${colours},${0.28 - i * 0.05})`);
+      grad.addColorStop(1, `rgba(${colours},0)`);
+      g.fillStyle = grad;
+      g.fill();
+    }
+    this.drawMountains(g, 800, '#102f47', 120, 21);
+    label(g, '🏆 CHAMPIONSHIP TOUR', 640, 96, INK, 46, 'center', 800);
+    label(g, '4 rival skips · 4 venues · 6 challenges · 18 stars · one aurora-storm end per match', 640, 130, '#ffe1a0', 17, 'center', 750);
+    label(g, state.tour.champion ? '🏆 Aurora Crown champion — every venue is open. Defend the trophy.'
+      : 'Beat each skip to unlock the next venue. Losing costs nothing — retry freely.',
+    640, 158, DIM, 15, 'center', 600);
+    g.save();
+    g.strokeStyle = 'rgba(255,196,64,0.55)';
+    g.lineWidth = 3;
+    g.setLineDash([10, 8]);
+    line(g, 209, 282, 1071, 282);
+    g.setLineDash([]);
+    g.restore();
+    for (const b of state.buttons.filter((x) => x.group === 'tour-stage')) {
+      this.drawTourCard(g, b, state);
+    }
+    for (const b of state.buttons.filter((x) => x.group === 'tour')) {
+      this.drawButton(g, b, state);
+    }
+    const beatenCount = state.tour.beaten.length;
+    label(g, `Tour progress ${beatenCount}/4 skips beaten${state.tour.champion ? ' · 🏆 Crown trophy won' : ' · 🏆 Crown trophy awaits at the Colosseum'}`,
+      1210, 700, '#cfeaf5', 15, 'right', 700);
+    label(g, 'Click a venue card to play that stage · Enter plays the next rival · Esc menu', 640, 756, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
+  }
+  drawTourCard(g, b, state) {
+    const i = b.stage;
+    const skip = SKIPS[i];
+    const venue = VENUES[i];
+    const beaten = state.tour.beaten.includes(i);
+    const locked = i >= state.tour.unlocked;
+    const hover = state.hoverId === b.id && !locked;
+    g.beginPath();
+    g.arc(b.x + b.w / 2, 282, 17, 0, Math.PI * 2);
+    g.fillStyle = beaten ? '#64e0b2' : locked ? '#33566e' : GOLD;
+    g.fill();
+    label(g, beaten ? '✓' : locked ? '🔒' : `${i + 1}`, b.x + b.w / 2, 289, '#17334a', beaten || !locked ? 16 : 12, 'center', 800);
+    if (i < SKIPS.length - 1) {
+      label(g, '›', b.x + b.w + 9, 290, 'rgba(255,196,64,0.8)', 26, 'center', 800);
+    }
+    roundRect(g, b.x, b.y, b.w, b.h, 16);
+    const grad = g.createLinearGradient(0, b.y, 0, b.y + b.h);
+    grad.addColorStop(0, locked ? 'rgba(10,30,48,0.94)' : 'rgba(20,58,84,0.96)');
+    grad.addColorStop(1, 'rgba(8,26,42,0.96)');
+    g.fillStyle = grad;
+    g.fill();
+    g.strokeStyle = beaten ? 'rgba(100,224,178,0.85)' : locked ? 'rgba(140,205,238,0.25)'
+      : hover || b.active ? GOLD : 'rgba(140,205,238,0.45)';
+    g.lineWidth = b.active && !locked ? 3 : 1.6;
+    g.stroke();
+    // Venue scenery banner inside the card.
+    g.save();
+    roundRect(g, b.x + 12, b.y + 12, b.w - 24, 74, 10);
+    g.clip();
+    const bannerGrad = g.createLinearGradient(0, b.y, 0, b.y + 86);
+    bannerGrad.addColorStop(0, '#0d2c42');
+    bannerGrad.addColorStop(1, '#123a52');
+    g.fillStyle = bannerGrad;
+    g.fillRect(b.x + 12, b.y + 12, b.w - 24, 74);
+    this.drawScenery(g, venue.scenery, b.x + 12, b.y + 86, b.w - 24, state.time, venue.accent);
+    g.restore();
+    label(g, venue.name, b.x + b.w / 2, b.y + 108, venue.accent, 14.5, 'center', 800);
+    label(g, `${venue.place} · ${venue.ends} ends`, b.x + b.w / 2, b.y + 128, DIM, 11.5, 'center', 600);
+    // Skip portrait medallion + identity.
+    g.beginPath();
+    g.arc(b.x + 40, b.y + 164, 24, 0, Math.PI * 2);
+    g.fillStyle = locked ? 'rgba(120,190,225,0.18)' : skip.accent;
+    g.fill();
+    label(g, locked ? '?' : skip.short[0], b.x + 40, b.y + 173, '#17334a', 22, 'center', 800);
+    label(g, skip.name, b.x + 74, b.y + 158, locked ? DIM : INK, 17, 'left', 800);
+    label(g, skip.title, b.x + 74, b.y + 178, skip.accent, 12.5, 'left', 700);
+    label(g, skip.styleLabel, b.x + 20, b.y + 208, '#ffe1a0', 13.5, 'left', 750);
+    wrapText(g, skip.blurb, b.x + 20, b.y + 228, b.w - 40, 17, DIM, 12.5, 600);
+    const stats = [
+      ['GUARD', skip.guard],
+      ['TAKEOUT', skip.takeout],
+      ['ACCURACY', 1 - skip.difficulty.aiAimError / 34],
+    ];
+    stats.forEach(([name, v], k) => {
+      const y = b.y + 260 + k * 19;
+      label(g, name, b.x + 20, y + 4, DIM, 10.5, 'left', 800);
+      roundRect(g, b.x + 92, y - 6, 128, 9, 4.5);
+      g.fillStyle = 'rgba(120,190,225,0.22)';
+      g.fill();
+      roundRect(g, b.x + 92, y - 6, Math.max(9, 128 * v), 9, 4.5);
+      g.fillStyle = skip.accent;
+      g.fill();
+      label(g, `${Math.round(v * 100)}%`, b.x + b.w - 18, y + 4, INK, 11.5, 'right', 800);
+    });
+    label(g, locked ? `🔒 Beat ${SKIPS[i - 1].short} to unlock` : beaten ? '✓ BEATEN — play again' : '▶ PLAY THIS STAGE', b.x + b.w / 2, b.y + b.h - 14,
+    beaten ? '#8ff5d2' : locked ? DIM : GOLD, 13.5, 'center', 800);
+  }
+  // Procedural venue scenery along a baseline: fjord peaks and flags,
+  // harbour lighthouse, lantern village, colosseum crowd. Used in the tour
+  drawScenery(g, kind, x, baseY, w, time, accent) {
+    g.save();
+    if (kind === 'fjord' || kind === 'crown') {
+      const rng = makeRng(kind === 'fjord' ? 7 : 31);
+      g.beginPath();
+      g.moveTo(x, baseY);
+      let px = x;
+      while (px < x + w) {
+        const seg = 34 + rng() * 52;
+        g.lineTo(px + seg / 2, baseY - 22 - rng() * 30);
+        g.lineTo(px + seg, baseY - rng() * 8);
+        px += seg;
+      }
+      g.lineTo(x + w, baseY);
+      g.closePath();
+      g.fillStyle = kind === 'fjord' ? '#173c56' : '#1d3350';
+      g.fill();
+    }
+    if (kind === 'harbor') {
+      // Lighthouse with a sweeping beam.
+      const lx = x + w * 0.78;
+      g.fillStyle = '#e8f2f6';
+      g.beginPath();
+      g.moveTo(lx - 9, baseY);
+      g.lineTo(lx - 6, baseY - 52);
+      g.lineTo(lx + 6, baseY - 52);
+      g.lineTo(lx + 9, baseY);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#d64550';
+      g.fillRect(lx - 7.5, baseY - 40, 15, 9);
+      g.fillRect(lx - 8.5, baseY - 20, 17, 9);
+      g.fillStyle = '#17334a';
+      g.fillRect(lx - 6, baseY - 60, 12, 8);
+      const beam = Math.sin(time * 0.7) * 0.35;
+      const grad = g.createLinearGradient(lx, baseY - 56, lx - 150, baseY - 56 + beam * 90);
+      grad.addColorStop(0, 'rgba(255,230,160,0.5)');
+      grad.addColorStop(1, 'rgba(255,230,160,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(lx - 4, baseY - 56);
+      g.lineTo(lx - 155, baseY - 74 + beam * 90);
+      g.lineTo(lx - 155, baseY - 38 + beam * 90);
+      g.closePath();
+      g.fill();
+      const rng = makeRng(99);
+      for (let hx = x + 8; hx < x + w * 0.62; hx += 30) {
+        const hh = 16 + rng() * 14;
+        g.fillStyle = '#14334a';
+        g.fillRect(hx, baseY - hh, 24, hh);
+        g.beginPath();
+        g.moveTo(hx - 2, baseY - hh);
+        g.lineTo(hx + 12, baseY - hh - 9);
+        g.lineTo(hx + 26, baseY - hh);
+        g.closePath();
+        g.fillStyle = '#0d2436';
+        g.fill();
+        g.fillStyle = 'rgba(255,205,110,0.95)';
+        g.fillRect(hx + 5, baseY - hh + 6, 5, 6);
+        g.fillRect(hx + 14, baseY - hh + 6, 5, 6);
+      }
+    }
+    if (kind === 'village') {
+      const rng = makeRng(55);
+      for (let hx = x + 4; hx < x + w - 20; hx += 36) {
+        const hh = 15 + rng() * 16;
+        g.fillStyle = '#1a2c44';
+        g.fillRect(hx, baseY - hh, 28, hh);
+        g.beginPath();
+        g.moveTo(hx - 3, baseY - hh);
+        g.lineTo(hx + 14, baseY - hh - 11);
+        g.lineTo(hx + 31, baseY - hh);
+        g.closePath();
+        g.fillStyle = '#e8f2f6';
+        g.fill();
+        g.fillStyle = 'rgba(255,190,120,0.95)';
+        g.fillRect(hx + 6, baseY - hh + 6, 6, 7);
+        g.fillRect(hx + 17, baseY - hh + 6, 6, 7);
+      }
+      for (let i = 0; i <= 10; i++) {
+        const lx = x + (w / 10) * i;
+        const ly = baseY - 44 + Math.sin(i / 10 * Math.PI) * 10;
+        const glow = g.createRadialGradient(lx, ly, 1, lx, ly, 13);
+        glow.addColorStop(0, 'rgba(255,170,90,0.85)');
+        glow.addColorStop(1, 'rgba(255,170,90,0)');
+        g.fillStyle = glow;
+        g.beginPath();
+        g.arc(lx, ly, 13, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        g.arc(lx, ly, 3.4, 0, Math.PI * 2);
+        g.fillStyle = i % 2 ? '#ffb454' : '#ff9ecb';
+        g.fill();
+      }
+    }
+    if (kind === 'crown' || kind === 'fjord') {
+      const rng = makeRng(kind === 'crown' ? 123 : 77);
+      for (let cx = x + 8; cx < x + w - 4; cx += 15) {
+        const bob = Math.sin(time * 3 + cx * 0.4) * 1.6;
+        g.beginPath();
+        g.arc(cx, baseY - 9 + bob, 4.6, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(8,24,38,0.92)';
+        g.fill();
+        g.fillRect(cx - 5, baseY - 5 + bob, 10, 6);
+        if (rng() < 0.16) {
+          g.strokeStyle = 'rgba(234,246,251,0.7)';
+          g.lineWidth = 1.4;
+          line(g, cx + 5, baseY - 6 + bob, cx + 5, baseY - 24 + bob);
+          g.beginPath();
+          g.moveTo(cx + 5, baseY - 24 + bob);
+          g.lineTo(cx + 16, baseY - 20 + bob + Math.sin(time * 6 + cx) * 1.5);
+          g.lineTo(cx + 5, baseY - 16 + bob);
+          g.closePath();
+          g.fillStyle = accent || GOLD;
+          g.fill();
+        }
+      }
+    }
+    g.restore();
+  }
+  // Stands strip between scoreboard and sheet: venue sign + scenery +
+  // crowd, so every gameplay frame says where in the tour you are.
+  drawVenueStands(g, state) {
+    const venue = state.mode === 'tour' ? state.venue : VENUES[0];
+    const y0 = 136;
+    const y1 = SHEET.top - 2;
+    g.save();
+    g.beginPath();
+    g.rect(40, y0, 1028, y1 - y0);
+    g.clip();
+    const grad = g.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, 'rgba(10,34,54,0.92)');
+    grad.addColorStop(1, 'rgba(16,52,76,0.92)');
+    g.fillStyle = grad;
+    g.fillRect(40, y0, 1028, y1 - y0);
+    this.drawScenery(g, venue.scenery, 40, y1, 1028, state.time, venue.accent);
+    // Venue sign, centred over the stands.
+    const sign = state.mode === 'tour'
+      ? `🏆 ${venue.name} · vs ${state.skip.name}`
+      : state.mode === '2p' ? 'AURORA HOUSE · 2P LOCAL' : 'AURORA HOUSE · FJORDLIGHT RINK';
+    g.font = `800 13px ${FONT}`;
+    const tw = g.measureText(sign).width + 34;
+    roundRect(g, 554 - tw / 2, y0 + 2, tw, 19, 9);
+    g.fillStyle = 'rgba(6,22,36,0.88)';
+    g.fill();
+    g.strokeStyle = venue.accent;
+    g.lineWidth = 1.3;
+    g.stroke();
+    label(g, sign, 554, y0 + 16, '#eaf6fb', 13, 'center', 800);
+    g.restore();
+  }
+  // Aurora storm over the sheet: charged particles streaming diagonally,
+  drawStormFx(g, state) {
+    const t = state.time;
+    g.save();
+    g.beginPath();
+    g.rect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
+    g.clip();
+    const rng = makeRng(20270103);
+    for (let i = 0; i < 130; i++) {
+      const seedX = rng() * 1300;
+      const seedY = rng() * 700;
+      const speed = 130 + rng() * 190;
+      const x = SHEET.left + ((seedX + t * speed) % (SHEET.width + 160)) - 80;
+      const y = SHEET.top + ((seedY + t * speed * 0.42) % (SHEET.bottom - SHEET.top + 60)) - 30;
+      const len = 12 + rng() * 22;
+      g.strokeStyle = i % 3 === 0 ? 'rgba(190,120,255,0.55)'
+        : i % 3 === 1 ? 'rgba(64,224,178,0.6)' : 'rgba(140,230,255,0.55)';
+      g.lineWidth = 2;
+      g.lineCap = 'round';
+      line(g, x, y, x - len, y - len * 0.42);
+      if (i % 5 === 0) {
+        g.beginPath();
+        g.arc(x, y, 2.4, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(234,255,246,0.9)';
+        g.fill();
+      }
+    }
+    g.strokeStyle = `rgba(100,255,200,${0.5 + 0.3 * Math.sin(t * 6)})`;
+    g.lineWidth = 3;
+    g.strokeRect(SHEET.left + 2, SHEET.top + 2, SHEET.width - 4, SHEET.bottom - SHEET.top - 4);
+    g.restore();
+  }
+  drawStormBadge(g, state) {
+    const pulse = 0.75 + 0.25 * Math.sin(state.time * 5);
+    const text = `⚡ AURORA STORM END ${state.end} · friction ×${STORM.friction} · curl ×${STORM.curl} · ${state.ice.ribbons.length} wide ribbons`;
+    g.font = `800 15px ${FONT}`;
+    const tw = g.measureText(text).width + 44;
+    roundRect(g, 554 - tw / 2, SHEET.top + 10, tw, 30, 15);
+    g.fillStyle = `rgba(6,40,34,${0.82 * pulse + 0.1})`;
+    g.fill();
+    g.strokeStyle = '#64e0b2';
+    g.lineWidth = 2;
+    g.stroke();
+    label(g, text, 554, SHEET.top + 30, '#c8ffe9', 15, 'center', 800);
+  }
+  // Live commentary ticker along the bottom bar: newest events scroll by,
+  // each one a real game event (takeout, steal, hammer, counting, storm).
+  drawTicker(g, state) {
+    const items = state.ticker && state.ticker.length
+      ? state.ticker : ['🎙 Aurora House Curling — live commentary'];
+    label(g, '🎙 LIVE', 62, 785, '#64e0b2', 12.5, 'left', 800);
+    g.save();
+    g.beginPath();
+    g.rect(128, 772, 1116, 20);
+    g.clip();
+    const text = items.join('    ◆    ');
+    g.font = `650 13.5px ${FONT}`;
+    const tw = g.measureText(text).width;
+    const age = Math.max(0, state.time - (state.tickerBorn || 0) - 1.4);
+    const span = tw + 500;
+    const offset = tw > 1080 ? (age * 52) % span : 0;
+    label(g, text, 134 - offset, 785, '#cfeaf5', 13.5, 'left', 650);
+    if (offset > 0) label(g, text, 134 - offset + span, 785, '#cfeaf5', 13.5, 'left', 650);
+    g.restore();
+  }
+  drawCoverOverlay(g, state) {
+    g.save();
+    roundRect(g, 66, 186, 672, 148, 18);
+    const grad = g.createLinearGradient(66, 186, 66, 334);
+    grad.addColorStop(0, 'rgba(5,22,38,0.88)');
+    grad.addColorStop(1, 'rgba(5,22,38,0.72)');
+    g.fillStyle = grad;
+    g.fill();
+    g.strokeStyle = 'rgba(100,224,178,0.75)';
+    g.lineWidth = 2;
+    g.stroke();
+    label(g, 'AURORA HOUSE CURLING', 96, 240, INK, 44, 'left', 800);
+    label(g, 'CHAMPIONSHIP TOUR', 97, 272, '#7fe3f0', 24, 'left', 800);
+    label(g, '4 rival skips · 4 venues · aurora-storm ends · 6 trials · 18 stars', 97, 302, '#ffe1a0', 17.5, 'left', 750);
+    label(g, 'Living aurora ribbons bend every stone — sweep, take out, steal the end', 97, 326, DIM, 14.5, 'left', 600);
+    g.restore();
+  }
+  drawTrophy(g, cx, cy, scale = 1) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    const gold = g.createLinearGradient(-34, -44, 34, 30);
+    gold.addColorStop(0, '#ffe9a8');
+    gold.addColorStop(0.5, '#ffc440');
+    gold.addColorStop(1, '#d99413');
+    g.strokeStyle = '#e0a51f';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.arc(-38, -22, 17, Math.PI * 0.4, Math.PI * 1.55);
+    g.stroke();
+    g.beginPath();
+    g.arc(38, -22, 17, -Math.PI * 0.55, Math.PI * 0.6);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-34, -46);
+    g.lineTo(34, -46);
+    g.quadraticCurveTo(32, 6, 10, 16);
+    g.lineTo(-10, 16);
+    g.quadraticCurveTo(-32, 6, -34, -46);
+    g.closePath();
+    g.fillStyle = gold;
+    g.fill();
+    g.strokeStyle = 'rgba(140,90,10,0.65)';
+    g.lineWidth = 2;
+    g.stroke();
+    label(g, '★', 0, -12, '#8a5a00', 26, 'center', 800);
+    g.fillStyle = gold;
+    g.fillRect(-6, 16, 12, 16);
+    roundRect(g, -24, 32, 48, 10, 4);
+    g.fill();
+    g.strokeRect(-24, 32, 48, 10);
+    for (const [sx, sy] of [[-52, -44], [54, -38], [44, 8], [-48, 2]]) {
+      label(g, '✦', sx, sy, '#ffe9a8', 16, 'center', 800);
+    }
+    g.restore();
+  }
   drawHelp(g, state) {
     g.fillStyle = 'rgba(5,18,30,0.72)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 270, 92, 740, 620);
     label(g, 'HOW TO PLAY', 640, 146, INK, 30, 'center', 800);
     const rows = [
-      ['Modes', 'MATCH vs Sigrid Frost (CLUB/PRO) · CHALLENGE: 6 star-graded'],
-      ['', 'shot puzzles · 2P LOCAL hot-seat. 2, 4 or 6 ends, 6 stones a side.'],
+      ['Modes', 'CHAMPIONSHIP: 4 rival skips at 4 venues, unlock each in turn'],
+      ['', 'and lift the Aurora Crown trophy. MATCH · CHALLENGE (18 stars) · 2P.'],
+      ['Storm', 'One aurora-storm end per match (forecast on the ticker): ribbons'],
+      ['', 'widen and multiply, friction ×0.88, curl ×1.35 — preview included.'],
+      ['Ticker', 'Live commentary calls takeouts, steals, hammer stones and the'],
+      ['', 'counting after every delivery, along the bottom of the sheet.'],
       ['Hammer', 'A coin toss opens every match: the winner holds the hammer'],
       ['', 'and throws last, so the other side throws first. Scoring hands'],
       ['', 'the hammer over; blank ends keep it. Fresh toss every restart.'],
@@ -1462,7 +1790,6 @@ export class Renderer {
       this.drawButton(g, b, state);
     }
   }
-
   drawPaused(g) {
     g.fillStyle = 'rgba(5,18,30,0.5)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -1470,8 +1797,6 @@ export class Renderer {
     label(g, 'Press P to resume', 640, 446, DIM, 16, 'center', 600);
   }
 }
-
-// ---- small drawing helpers -------------------------------------------------
 export function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -1481,7 +1806,6 @@ export function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
 }
-
 function panel(g, x, y, w, h) {
   roundRect(g, x, y, w, h, 16);
   const grad = g.createLinearGradient(0, y, 0, y + h);
@@ -1493,14 +1817,12 @@ function panel(g, x, y, w, h) {
   g.lineWidth = 1.6;
   g.stroke();
 }
-
 function line(g, x1, y1, x2, y2) {
   g.beginPath();
   g.moveTo(x1, y1);
   g.lineTo(x2, y2);
   g.stroke();
 }
-
 function label(g, text, x, y, colour, size, align = 'left', weight = 600) {
   g.fillStyle = colour;
   g.font = `${weight} ${size}px ${FONT}`;
@@ -1508,7 +1830,6 @@ function label(g, text, x, y, colour, size, align = 'left', weight = 600) {
   g.textBaseline = 'alphabetic';
   g.fillText(text, x, y);
 }
-
 function wrapText(g, text, x, y, maxWidth, lineHeight, colour, size, weight = 600, align = 'left') {
   g.font = `${weight} ${size}px ${FONT}`;
   const words = text.split(' ');
@@ -1527,7 +1848,6 @@ function wrapText(g, text, x, y, maxWidth, lineHeight, colour, size, weight = 60
   lines.forEach((ln, i) => label(g, ln, x, y + i * lineHeight, colour, size, align, weight));
   return lines.length;
 }
-
 function drawHammer(g, x, y) {
   g.save();
   g.translate(x, y);

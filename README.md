@@ -1,4 +1,4 @@
-# Aurora House Curling — ride the aurora ribbons: coin-toss hammer, fresh ice every restart, impact shockwaves
+# Aurora House Curling — Championship Tour: 4 rival skips, 4 venues, aurora-storm ends, 6 trials
 
 [![make.fun competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![make.fun rank](https://make.fun/badge/best-curling-game-20261228-2125/yajingchen2/aurora-house-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
@@ -6,46 +6,78 @@
 
 Aurora House Curling is a complete offline browser curling game built for the
 [make.fun curling-game competition](https://make.fun/bounty/best-curling-game-20261228-2125).
-The northern ice is alive: every end, 1–2 **aurora ribbons** settle across the
+The northern ice is alive: every end, 1–3 **aurora ribbons** settle across the
 sheet — visible bands of charged ice that really change a stone's friction and
 curl as it crosses them. A cold ribbon (friction ×0.70, curl ×1.45) sends
 stones running long and bending late; a warm ribbon (friction ×1.32, curl
 ×0.55) makes them check up and straighten. The glowing aim preview simulates
 the same ice, so the bend is readable skill, never luck.
 
-## Three modes
+## Championship Tour — 4 rival skips, 4 venues
 
-- **Match** — Ember vs **Sigrid Frost**, the Glacier AI skip: a patient
-  guard-builder who hides her shot stone, punishes loose draws, and has
-  something to say between ends. CLUB (friendly) or PRO (sharp) difficulty,
-  2, 4 or 6 ends, 6 stones per side. A **coin toss** opens every match: the
-  winner holds the hammer and throws last, so the other side throws first —
-  it is a fair 50/50, never fixed to the opponent. After that the real
-  hammer rules apply: scoring hands the hammer over, blank ends keep it.
+Climb the tour in order; beat each skip to unlock the next venue (progress
+persists locally, losing costs nothing — retry freely), and lift the
+**Aurora Crown trophy** at the top. Every skip is a real AI personality:
+guard/takeout tendencies drive her shot calls, error rates drive her
+accuracy, and each venue bends the ice under its own scenery.
+
+1. **Sigrid Frost, the Glacier Wall** at **Fjordlight Rink** (4 ends) —
+   patient guard-builder: guards 80%, takeouts 45%, honest fjord ice.
+2. **Anders Holt, the Harbour Hammer** at **Harborlight Arena** (4 ends) —
+   takeout artist: hits 94% of open stones under the lighthouse; sea-softened
+   ice and warm ribbons grip and straighten.
+3. **Yuna Park, the Lantern Surgeon** at **Lantern Village Ice** (6 ends) —
+   draw & freeze specialist on fast night ice with cold ribbons.
+4. **Ingrid Solberg, the Aurora Queen** at **Aurora Crown Colosseum**
+   (6 ends) — complete champion: 3 wide ribbons, charged ice, crowd and
+   flags in the stands, and the trophy on the line.
+
+The tour map shows every rival's quantified style (guard %, takeout %,
+accuracy %), venue, ends and lock state before you play a stone.
+
+## Aurora-storm ends and live commentary
+
+- **⚡ One Aurora Storm end per match** (never the first), forecast on the
+  commentary ticker from the coin toss so both skips can plan around it.
+  When it breaks, the ribbons widen (×1.7) and multiply, storm particles
+  stream over the sheet, and the whole sheet runs faster and curls harder —
+  friction ×0.88, curl ×1.35, folded into the physics and the aim preview.
+- **🎙 Live commentary ticker** along the bottom of the sheet, driven by real
+  events: the counting after every delivery, takeouts, steals, big ends,
+  hammer stones, hogged stones, blank ends and the storm forecast.
+- Each end also rolls an ice condition — **Keen**, **True**, **Heavy** or
+  **Swingy** — and each venue adds its own friction/curl tendency; the HUD
+  shows the combined multipliers. **Every restart is a fresh sheet**: new
+  ice, new ribbons, a new coin toss, a new storm end (a `?seed=` URL instead
+  gives a deterministic sequence for reproducible scenes).
+
+## Four modes
+
+- **Championship** — the 4-stage tour above.
+- **Match** — Ember vs **Sigrid Frost** (CLUB or PRO, 2, 4 or 6 ends,
+  6 stones per side). A **coin toss** opens every match: the winner holds
+  the hammer and throws last, so the other side throws first — a fair 50/50,
+  never fixed. Scoring hands the hammer over; blank ends keep it.
 - **Challenge** — 6 preset shot puzzles, each graded 0–3 stars from where the
   stones actually finish (18 stars in total, progress saved locally). Every
-  attempt re-rolls the layout: preset stones jitter a few pixels and the ice
-  and ribbons change, so a retry is a new read, not a memorised throw:
+  attempt re-rolls the layout: preset stones jitter and the ice changes, so
+  a retry is a new read, not a memorised throw:
   1. *Draw to the Button* — one stone, empty house, land on the pin.
-  2. *Take Out the Shot Stone* — remove Glacier's counter; stay in for more stars.
-  3. *Guard the House* — park a guard in the gold zone in front of your shot stone.
-  4. *Double Takeout* — remove both Glacier stones with one delivery.
+  2. *Take Out the Shot Stone* — remove the shot stone; stay in for more stars.
+  3. *Guard the House* — park a guard in the gold zone in front of your stone.
+  4. *Double Takeout* — remove both rival stones with one delivery.
   5. *Freeze to the Shot Stone* — stop touching her stone without moving it.
-  6. *Steal the End* — Glacier counts 2 and holds the hammer; two stones to steal.
+  6. *Steal the End* — rival counts 2 and holds the hammer; two stones to steal.
 - **2P Local** — two players, one sheet, hot-seat turns with full scoring, a
   coin toss for the hammer (shown as P1/P2) and the same hammer rules.
 
 ## Living ice and tactics
 
-- Each end rolls an ice condition — **Keen** (fast, late curl), **True**,
-  **Heavy** (slow, frosty) or **Swingy** (big late curl) — shown on the HUD
-  with its exact friction/curl multipliers, next to the ribbon readout.
-  **Every restart is a fresh sheet**: new ice, new ribbon positions, a new
-  coin toss and new AI choices (a `?seed=` URL instead gives a deterministic
-  seed-plus-restart sequence for reproducible scenes).
-- A **big centre scoreboard** (`EMBER 2 : 1 GLACIER`, leader highlighted)
-  keeps the match score readable at a glance, with the per-end mini table,
-  end count, hammer and remaining-stone dots around it.
+- A **big centre scoreboard** (`EMBER 4 : 3 YUNA`, leader highlighted) keeps
+  the score readable at a glance, with the per-end mini table, end count,
+  hammer, remaining-stone dots and the storm forecast around it. The stands
+  strip above the sheet carries each venue's scenery — fjord flags, harbour
+  lighthouse, village lanterns, colosseum crowd — without covering the ice.
 - The tactical panel shows who is counting, the skip's suggested shot call,
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and
@@ -54,13 +86,13 @@ the same ice, so the bend is readable skill, never luck.
   chips. Collisions land with weight: a light tap is a small kiss of sparks,
   a firm takeout throws an expanding **shockwave ring**, a contact flash, a
   spray of ice chips, both stones flashing and popping, a short camera
-  shudder and a layered granite clack (ping + ice spray + low thump) — all
-  scaled by impact speed. Scored ends burst into aurora confetti, and the
-  camera leans gently toward the running stone.
+  shudder and a layered granite clack — all scaled by impact speed. Scored
+  ends burst into aurora confetti, and the camera leans toward the runner.
 - **Replay**: press `V` or the REPLAY button to watch the last delivery again.
-- **Career**: match record (W–L–D), takeouts, challenge stars and five
-  achievement badges persist in `localStorage` (fully failure-tolerant —
-  the game plays identically where storage is unavailable).
+- **Career**: tour progress and trophy, match record (W–L–D), takeouts,
+  challenge stars and five achievement badges persist in `localStorage`
+  (fully failure-tolerant — the game plays identically where storage is
+  unavailable).
 
 ## Play
 

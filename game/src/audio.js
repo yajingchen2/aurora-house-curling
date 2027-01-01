@@ -1,6 +1,4 @@
-// Synthesised rink sounds with WebAudio: stone rumble, the clack of granite,
 // sweeping swish and a small chime when an end is scored. No audio files.
-
 export class RinkAudio {
   constructor() {
     this.ctx = null;
@@ -8,7 +6,6 @@ export class RinkAudio {
     this.rumbleGain = null;
     this.sweepGain = null;
   }
-
   ensure() {
     if (this.ctx || typeof AudioContext === 'undefined') return;
     const ctx = new AudioContext();
@@ -18,12 +15,10 @@ export class RinkAudio {
     this.master.connect(ctx.destination);
     this.rumbleGain = this.loopNoise(180, 'lowpass', 0);
     this.sweepGain = this.loopNoise(2400, 'bandpass', 0);
-    // Shared white-noise buffer for collision bursts.
     this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-
   loopNoise(freq, type, level) {
     const ctx = this.ctx;
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -46,13 +41,10 @@ export class RinkAudio {
     source.start();
     return gain;
   }
-
   setMuted(muted) {
     this.muted = muted;
     if (this.master) this.master.gain.value = muted ? 0 : 0.9;
   }
-
-  // Called every frame while a stone slides.
   slide(speed, sweeping) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -60,23 +52,17 @@ export class RinkAudio {
     this.rumbleGain.gain.setTargetAtTime(rumble, t, 0.08);
     this.sweepGain.gain.setTargetAtTime(sweeping ? 0.16 : 0, t, 0.05);
   }
-
   hush() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.rumbleGain.gain.setTargetAtTime(0, t, 0.1);
     this.sweepGain.gain.setTargetAtTime(0, t, 0.05);
   }
-
-  // Layered granite clack: a bright ping, a noise burst of ice spray, and
-  // — only on firm hits — a low thump you feel more than hear. A light tap
-  // is a quiet tick; a takeout cracks.
   clack(impact) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const strength = Math.min(1, impact / 260);
-    // Ping.
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(1900 + strength * 900, t);
@@ -87,7 +73,6 @@ export class RinkAudio {
     osc.connect(gain).connect(this.master);
     osc.start(t);
     osc.stop(t + 0.26);
-    // Ice-spray noise burst.
     if (this.noiseBuffer) {
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
@@ -102,7 +87,6 @@ export class RinkAudio {
       noise.start(t);
       noise.stop(t + 0.3);
     }
-    // Low thump, heavy hits only.
     if (strength > 0.3) {
       const thump = ctx.createOscillator();
       thump.type = 'sine';
@@ -116,7 +100,6 @@ export class RinkAudio {
       thump.stop(t + 0.26);
     }
   }
-
   release() {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -132,7 +115,6 @@ export class RinkAudio {
     osc.start(t);
     osc.stop(t + 0.24);
   }
-
   chime(good) {
     if (!this.ctx) return;
     const ctx = this.ctx;

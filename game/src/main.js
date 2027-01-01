@@ -1,13 +1,13 @@
-// Aurora House Curling — match flow and input.
-// Three modes share one sheet: Match (Ember vs Sigrid Frost's Glacier AI),
-// Challenge (six preset shot puzzles, star-graded) and 2P local hot-seat.
-// Every end the northern ice changes: a rolled ice condition plus 1–2
+// Aurora House Curling — Championship Tour edition: match flow and input.
+// Four modes share one sheet: Championship Tour (4 rival skips at 4 venues,
+// unlocked in order, Crown trophy at the top), Match (Ember vs Sigrid
+// Frost's Glacier AI), Challenge (six preset shot puzzles, 18 stars) and
+// 2P local hot-seat. Every match has one Aurora Storm end — widened,
+// multiplied ribbons and storm physics — forecast on the commentary ticker.
 // aurora ribbons — visible bands that really change friction and curl for
 // any stone crossing them. The aim preview simulates the same ice.
 // A coin toss decides the hammer at match start (the hammer throws last,
-// so the other side opens), and every restart re-rolls the ice, the toss
 // and the challenge layout — fresh ice, never the same sheet twice.
-
 import {
   DIFFICULTIES, HACK, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
@@ -15,35 +15,34 @@ import {
 import { makeStone, predictPath, speedOf, stepStones } from './physics.js';
 import { chooseShot, countingStones, planDelivery } from './ai.js';
 import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js';
+import { SKIPS, STORM, VENUES } from './tour.js';
 import { Renderer } from './render.js';
 import { RinkAudio } from './audio.js';
-
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;
 const renderer = new Renderer(canvas);
 const audio = new RinkAudio();
 const statusLine = document.getElementById('status');
-
 const params = new URLSearchParams(location.search);
 const shotScene = params.get('shot');
-// Without ?seed= every restart draws a fresh random seed, so the ice, the
 // aurora ribbons, the coin toss and the AI's choices all change. With
-// ?seed= the sequence is deterministic (seed + restart serial), so staged
-// scenes and bug reports stay reproducible while restarts still vary.
 const seedParam = params.get('seed');
 const hasSeed = seedParam !== null && seedParam !== '';
 const seed = Number(seedParam || 7);
 const freshSeed = () => (Math.floor(Math.random() * 4294967296) >>> 0) || 1;
-
 // ---- career record, kept locally; every access is failure-tolerant --------
 const CAREER_KEY = 'aurora-house-career-v1';
 function loadCareer() {
-  const blank = { matches: 0, wins: 0, losses: 0, draws: 0, stars: {}, takeouts: 0 };
+  const blank = {
+    matches: 0, wins: 0, losses: 0, draws: 0, stars: {}, takeouts: 0,
+    tour: { unlocked: 1, beaten: [], trophies: 0, champion: false },
+  };
   try {
     const raw = window.localStorage.getItem(CAREER_KEY);
     if (!raw) return blank;
-    return { ...blank, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return { ...blank, ...parsed, tour: { ...blank.tour, ...(parsed.tour || {}) } };
   } catch {
     return blank;
   }
@@ -53,7 +52,6 @@ function saveCareer(career) {
     window.localStorage.setItem(CAREER_KEY, JSON.stringify(career));
   } catch { /* private mode / file:// — career simply does not persist */ }
 }
-
 class Game {
   constructor() {
     this.restartSerial = 0;
@@ -65,6 +63,9 @@ class Game {
     this.endsTotal = 4;
     this.difficultyKey = 'club';
     this.selectedChallenge = CHALLENGES[0].id;
+    this.tourStage = 0;      // Championship Tour stage being played / viewed
+    this.venue = VENUES[0];  // current venue (tour stage or exhibition)
+    this.skip = SKIPS[0];    // current rival skip
     this.challenge = null;
     this.career = loadCareer();
     this.muted = false;
@@ -78,22 +79,30 @@ class Game {
     this.rollIce();
     if (shotScene) this.stageShot(shotScene);
   }
-
   isHuman(team) {
-    return this.mode !== 'match' || team === 0;
+    return this.mode === '2p' || this.mode === 'challenge' || team === 0;
   }
-
+  // The rival skip's AI personality + accuracy for this match.
+  rivalStyle() {
+    return { guard: this.skip.guard, takeout: this.skip.takeout };
+  }
+  rivalDifficulty() {
+    return this.mode === 'tour' ? this.skip.difficulty : DIFFICULTIES[this.difficultyKey];
+  }
+  rivalLines() {
+    return this.mode === 'tour' ? this.skip.lines : RIVAL.lines;
+  }
   teamNames() {
     if (this.mode === '2p') return ['EMBER · P1', 'GLACIER · P2'];
+    if (this.mode === 'tour') return [TEAMS[0].name, this.skip.short];
     return [TEAMS[0].name, TEAMS[1].name];
   }
-
   // Title-case name for banners: "Ember", or "Ember · P1" in 2P.
   displayName(team) {
     if (this.mode === '2p') return ['Ember · P1', 'Glacier · P2'][team];
+    if (this.mode === 'tour' && team === 1) return this.skip.short[0] + this.skip.short.slice(1).toLowerCase();
     return ['Ember', 'Glacier'][team];
   }
-
   // Re-seed before every fresh start so a restart is never a replay of the
   // same sheet: new ice, new ribbons, new coin toss, new AI choices.
   reseed() {
@@ -102,7 +111,6 @@ class Game {
       ? makeRng(seed * 1000 + 17 + this.restartSerial * 7919)
       : makeRng(freshSeed());
   }
-
   resetMatch() {
     this.end = 1;
     this.scores = [];
@@ -125,6 +133,13 @@ class Game {
     this.replay = null;
     this.recording = null;
     this.rivalLine = '';
+    this.stormEnd = 0;        // which end the Aurora Storm breaks (0 = none)
+    this.storm = false;       // storm active this end
+    this.hammerAtEndStart = 0;
+    this.ticker = [];         // live commentary items, newest last
+    this.tickerBorn = 0;
+    this.tourResult = null;   // { won, unlockedNext, champion } after a tour match
+    this.coverOverlay = false;
     this.aim = { broom: { x: HOUSE.x, y: HOUSE.y }, spin: 0.85, call: 'draw', charge: 0, charging: false, predicted: null };
     this.aiBroom = null;
     this.aiTimer = 0;
@@ -132,40 +147,56 @@ class Game {
     this.settleTimer = 0;
     this.instruction = 'Welcome to Aurora House.';
   }
-
-  // ---- living ice ---------------------------------------------------------
   rollIce() {
     const r = this.rng;
     const condition = ICE_CONDITIONS[Math.floor(r() * ICE_CONDITIONS.length)];
-    const count = r() < 0.42 ? 1 : 2;
+    const venue = this.mode === 'tour' ? this.venue : null;
+    let count = venue
+      ? venue.ribbonCount[0] + Math.floor(r() * (venue.ribbonCount[1] - venue.ribbonCount[0] + 1))
+      : (r() < 0.42 ? 1 : 2);
+    if (this.storm) count += STORM.extraRibbons;
     const kinds = r() < 0.5 ? ['cold', 'warm'] : ['warm', 'cold'];
     const ribbons = [];
     for (let i = 0; i < count; i++) {
+      let kind = kinds[i % 2];
+      if (venue && venue.kindBias && r() < 0.75) kind = venue.kindBias;
+      const spread = count === 1 ? [470 + r() * 220]
+        : Array.from({ length: count }, (_, k) => 380 + (k + 0.5) * (420 / count) + (r() - 0.5) * 70);
       ribbons.push({
-        kind: kinds[i],
-        x: count === 1 ? 470 + r() * 220 : (i === 0 ? 400 + r() * 110 : 620 + r() * 120),
+        kind,
+        x: spread[i],
         y: SHEET.centerY,
-        w: 68 + r() * 40,
+        w: (68 + r() * 40) * (venue ? venue.ribbonWidth : 1) * (this.storm ? STORM.ribbonWidth : 1),
         angle: (r() - 0.5) * 0.55,
       });
     }
     this.setIce(condition, ribbons);
   }
-
   setIce(condition, ribbons) {
+    const venue = this.mode === 'tour' ? this.venue : null;
+    const vm = venue ? venue.iceMul : { friction: 1, curl: 1 };
+    const sm = this.storm ? STORM : { friction: 1, curl: 1 };
     this.ice = {
       condition,
       ribbons,
-      env: { friction: condition.friction, curl: condition.curl, ribbons },
+      storm: !!this.storm,
+      env: {
+        friction: condition.friction * vm.friction * sm.friction,
+        curl: condition.curl * vm.curl * sm.curl,
+        ribbons,
+      },
     };
   }
-
+  // Live commentary: real events push one line each; the ticker strip
+  pushTicker(text) {
+    this.ticker.push(text);
+    if (this.ticker.length > 6) this.ticker.splice(0, this.ticker.length - 6);
+    this.tickerBorn = this.time;
+  }
   iceSummary() {
     const names = this.ice.ribbons.map((r) => RIBBON_KINDS[r.kind].label).join(' + ');
-    return `${this.ice.condition.label}${names ? ` · ${names}` : ''}`;
+    return `${this.storm ? '⚡ STORM · ' : ''}${this.ice.condition.label}${names ? ` · ${names}` : ''}`;
   }
-
-  // ---- starting games -------------------------------------------------------
   toTitle() {
     this.phase = 'title';
     this.challenge = null;
@@ -175,17 +206,37 @@ class Game {
     this.rollIce();
     this.instruction = 'Welcome to Aurora House.';
   }
-
   startSelected() {
     this.mode = this.menuMode;
     if (this.mode === 'challenge') this.startChallenge(this.selectedChallenge);
+    else if (this.mode === 'tour') this.openTourMap();
     else this.startMatch();
   }
-
+  openTourMap() {
+    this.mode = 'tour';
+    this.menuMode = 'tour';
+    this.phase = 'tourMap';
+    this.challenge = null;
+    this.replay = null;
+    this.paused = false;
+    this.instruction = 'Championship Tour — beat each skip to unlock the next venue.';
+  }
+  // Start (or retry) a Championship Tour stage: this skip, at this venue,
+  // over the venue's ends. Losing costs nothing — the stage stays open.
+  startTourStage(stage) {
+    this.tourStage = stage;
+    this.skip = SKIPS[stage];
+    this.venue = VENUES[stage];
+    this.mode = 'tour';
+    this.menuMode = 'tour';
+    this.endsTotal = this.venue.ends;
+    this.startMatch();
+  }
   startMatch() {
     const ends = this.endsTotal;
     const difficulty = this.difficultyKey;
     const mode = this.mode === 'challenge' ? 'match' : this.mode;
+    if (mode === 'match') { this.skip = SKIPS[0]; this.venue = VENUES[0]; }
     this.reseed();
     this.resetMatch();
     this.endsTotal = ends;
@@ -193,13 +244,18 @@ class Game {
     this.mode = mode;
     this.challenge = null;
     // Coin toss for the hammer: the winner throws the last stone of each
-    // end, so the other side throws first. It is a fair 50/50 every match
-    // (and every restart) — never fixed to one side.
     this.hammer = this.rng() < 0.5 ? 0 : 1;
     this.coinToss = { hammer: this.hammer, first: 1 - this.hammer };
+    // One Aurora Storm end per match, never the first: forecast on the
+    // ticker from the coin toss so both skips can plan around it.
+    this.stormEnd = this.endsTotal >= 2 ? 2 + Math.floor(this.rng() * (this.endsTotal - 1)) : 0;
+    this.pushTicker(this.mode === 'tour' ? `🏆 Championship Tour — Ember vs ${this.skip.name} (${this.skip.title}) at ${this.venue.name}`
+      : '🎙 Aurora House Curling — coin toss for the hammer');
+    if (this.stormEnd) {
+      this.pushTicker(`⚡ Aurora storm forecast: end ${this.stormEnd} — ribbons widen, friction ×${STORM.friction}, curl ×${STORM.curl}`);
+    }
     this.startEnd();
   }
-
   startEnd() {
     this.stones = [];
     this.thrown = [0, 0];
@@ -209,22 +265,31 @@ class Game {
     this.shakeAmp = 0;
     this.sliding = null;
     this.lastReplay = null;
+    this.hammerAtEndStart = this.hammer;
+    this.storm = this.stormEnd > 0 && this.end === this.stormEnd;
     this.rollIce();
-    this.rivalLine = this.mode === 'match'
-      ? RIVAL.lines.start[(this.end - 1) % RIVAL.lines.start.length]
+    this.rivalLine = (this.mode === 'match' || this.mode === 'tour')
+      ? this.rivalLines().start[(this.end - 1) % this.rivalLines().start.length]
       : '';
+    if (this.storm) {
+      this.pushTicker(`⚡ AURORA STORM END ${this.end} — ${this.ice.ribbons.length} wide ribbons, sheet runs fast and curls hard`);
+    }
     if (this.end === 1 && this.coinToss) {
       const sub = `${this.displayName(this.hammer)} wins hammer — ${this.displayName(1 - this.hammer)} throws first`;
       this.showBanner('COIN TOSS', sub, this.hammer);
       this.banner.life = 3.6;
       announce(`Coin toss: ${sub}. ${this.iceSummary()}.`);
+    } else if (this.storm) {
+      this.showBanner('⚡ AURORA STORM END',
+        `Ribbons widen · friction ×${STORM.friction} · curl ×${STORM.curl} — ${this.displayName(this.hammer)} has the hammer`, this.hammer);
+      this.banner.life = 3.4;
+      announce(`Aurora storm end ${this.end}. ${this.iceSummary()}.`);
     } else {
       this.showBanner(`END ${this.end}`,
         `${this.iceSummary()} — ${this.displayName(this.hammer)} has the hammer`, this.hammer);
     }
     this.nextTurn();
   }
-
   startChallenge(id) {
     const def = challengeById(id);
     this.mode = 'challenge';
@@ -233,9 +298,7 @@ class Game {
     this.reseed();
     this.resetMatch();
     this.challenge = { def, shotsUsed: 0, result: null, mine: [] };
-    // Fresh layout on every attempt: preset stones jitter a few pixels and
     // the ice/ribbons re-roll, so a retry is a new read, not a memorised
-    // throw. (Draw to the Button has no preset stones — there the fresh
     // ice and ribbons are the change.)
     const layout = rollChallengeLayout(def, this.rng);
     this.stones = layout.offsets.map(([team, dx, dy]) => {
@@ -247,6 +310,7 @@ class Game {
     });
     this.thrown = [0, 0];
     this.hammer = 1;
+    this.storm = false;
     this.setIce(layout.condition, layout.ribbons);
     this.turnTeam = 0;
     this.aim.call = def.call;
@@ -254,7 +318,6 @@ class Game {
     this.showBanner(def.name.toUpperCase(), def.goal, 0);
     this.banner.life = 3.2;
   }
-
   beginAim() {
     this.phase = 'aim';
     this.aim.charge = 0;
@@ -266,11 +329,15 @@ class Game {
     } else if (this.mode === '2p') {
       this.instruction = `${this.teamNames()[this.turnTeam]} to throw — place the broom, hold and release.`;
     } else {
-      this.instruction = 'Place the broom, then hold and release to deliver.';
+      this.instruction = this.storm
+        ? '⚡ Storm ice — the preview bends hard. Place the broom, hold and release.'
+        : 'Place the broom, then hold and release to deliver.';
+      if (STONES_PER_TEAM - this.thrown[this.turnTeam] === 1 && this.hammer === this.turnTeam) {
+        this.pushTicker(`🔨 Hammer stone — ${this.displayName(this.turnTeam)} throws last this end`);
+      }
     }
     this.updatePrediction();
   }
-
   nextTurn() {
     const thrownTotal = this.thrown[0] + this.thrown[1];
     if (thrownTotal >= STONES_PER_TEAM * 2) return this.scoreEnd();
@@ -279,17 +346,20 @@ class Game {
     if (this.isHuman(this.turnTeam)) {
       this.beginAim();
     } else {
-      const difficulty = DIFFICULTIES[this.difficultyKey];
+      const difficulty = this.rivalDifficulty();
       const stonesLeft = STONES_PER_TEAM - this.thrown[1];
-      const shot = chooseShot(this.stones, 1, stonesLeft, this.hammer, this.rng);
+      const shot = chooseShot(this.stones, 1, stonesLeft, this.hammer, this.rng, this.rivalStyle());
       this.aiPlan = planDelivery(shot, difficulty, this.rng, this.ice.env);
       this.aiBroom = this.aiPlan.broom;
       this.aiTimer = 1.5;
       this.phase = 'aiAim';
-      this.instruction = `Sigrid Frost calls ${this.aiPlan.label.toLowerCase()}…`;
+      const who = this.mode === 'tour' ? this.skip.name : 'Sigrid Frost';
+      this.instruction = `${who} calls ${this.aiPlan.label.toLowerCase()}…`;
+      if (stonesLeft === 1 && this.hammer === 1) {
+        this.pushTicker(`🔨 Hammer stone to come — ${who} can take the end`);
+      }
     }
   }
-
   suggestion() {
     if (this.mode === 'challenge' && this.challenge) {
       return { call: this.challenge.def.call, text: this.challenge.def.hint };
@@ -306,7 +376,6 @@ class Game {
     }[shot.kind] || 'play the percentages';
     return { call: shot.kind, text: `${shot.label} — ${why}` };
   }
-
   deliver(team, angle, speed, spin) {
     const stone = makeStone(team, HACK.x, HACK.y);
     stone.vx = Math.cos(angle) * speed;
@@ -323,11 +392,10 @@ class Game {
     this.recording = { team, clock: 0, frames: [this.snapshot(0, false)] };
     this.instruction = this.isHuman(team)
       ? 'Hold mouse or SPACE to sweep — carry it farther, hold the line.'
-      : 'Glacier stone running…';
+      : `${this.displayName(team)} stone running…`;
     audio.ensure();
     audio.release();
   }
-
   snapshot(t, sweeping) {
     return {
       t,
@@ -339,7 +407,6 @@ class Game {
       slidingIndex: this.sliding ? this.stones.indexOf(this.sliding.stone) : -1,
     };
   }
-
   deliverPlayer() {
     const { broom, spin, charge } = this.aim;
     const angle = Math.atan2(broom.y - HACK.y, broom.x - HACK.x);
@@ -347,7 +414,6 @@ class Game {
     this.aim.charging = false;
     this.deliver(this.turnTeam, angle, speed, spin);
   }
-
   updatePrediction() {
     const call = WEIGHT_CALLS.find((c) => c.id === this.aim.call);
     const weight = this.aim.charging ? this.aim.charge : call.at;
@@ -360,7 +426,6 @@ class Game {
     }));
     this.predictedCounting = countingStones(finals);
   }
-
   finishStone() {
     const { stone, team } = this.sliding;
     audio.hush();
@@ -373,16 +438,21 @@ class Game {
     if (!stone.removed && !stone.delivered) {
       stone.removed = true;
       this.showBanner('HOGGED', 'The stone never crossed the hog line — removed.', team);
-    } else {
+      this.pushTicker(`🐗 Hogged — ${this.displayName(team)} stone removed short of the hog line`);
+    } else if (this.mode !== 'challenge') {
       const counting = countingStones(this.stones);
-      if (counting.team !== -1 && this.mode !== 'challenge') {
-        this.instruction = `${TEAMS[counting.team].name} counting ${counting.count}.`;
+      if (counting.team !== -1) {
+        this.instruction = `${this.teamNames()[counting.team]} counting ${counting.count}.`;
+        const shotDist = Math.round(Math.hypot(counting.shot.x - HOUSE.x, counting.shot.y - HOUSE.y));
+        this.pushTicker(counting.count >= 2 ? `🎯 ${this.displayName(counting.team)} counting ${counting.count} — shot stone ${shotDist}px from the button`
+          : `🎯 ${this.displayName(counting.team)} lies shot, ${shotDist}px from the button`);
+      } else {
+        this.pushTicker('🧹 House empty — first counter takes control');
       }
     }
     if (this.mode === 'challenge') return this.finishChallengeStone();
     this.nextTurn();
   }
-
   finishChallengeStone() {
     const ch = this.challenge;
     ch.shotsUsed++;
@@ -404,7 +474,6 @@ class Game {
     this.instruction = result.detail;
     announce(`${ch.def.name}: ${result.success ? `complete, ${result.stars} stars` : 'not this time'}. ${result.detail}`);
   }
-
   scoreEnd() {
     const counting = countingStones(this.stones);
     const row = [0, 0];
@@ -417,22 +486,32 @@ class Game {
       : counting.count >= 3
         ? 'A big end — the house was read beautifully.'
         : counting.team === 0
-          ? 'Ember steals the end. The crowd approves.'
-          : 'Glacier edges it. Answer back next end.';
+          ? 'Ember takes the end. The crowd approves.'
+          : `${this.displayName(1)} edges it. Answer back next end.`;
     this.endResult = { end: this.end, team: counting.team, count: counting.count, note };
+    const stole = counting.team !== -1 && counting.team !== this.hammerAtEndStart;
     if (counting.team !== -1) this.hammer = 1 - counting.team;
     this.phase = 'endSummary';
     this.instruction = 'End complete.';
-    if (this.mode === 'match') {
-      const lines = counting.team === -1 ? RIVAL.lines.blank
-        : counting.team === 1 ? RIVAL.lines.glacierScores : RIVAL.lines.emberScores;
-      this.rivalLine = lines[(this.end - 1) % lines.length];
+    if (counting.team === -1) {
+      this.pushTicker(`⬜ Blank end ${this.end} — ${this.displayName(this.hammer)} keeps the hammer`);
+    } else if (stole) {
+      this.pushTicker(`🥷 STEAL! ${this.displayName(counting.team)} scores ${counting.count} without the hammer — ${this.totals[0]}:${this.totals[1]}`);
+    } else if (counting.count >= 3) {
+      this.pushTicker(`💥 Big end! ${this.displayName(counting.team)} +${counting.count} — ${this.totals[0]}:${this.totals[1]}`);
+    } else {
+      this.pushTicker(`📣 End ${this.end}: ${this.displayName(counting.team)} +${counting.count} — ${this.totals[0]}:${this.totals[1]}, hammer to ${this.displayName(this.hammer)}`);
+    }
+    if (this.mode === 'match' || this.mode === 'tour') {
+      const lines = this.rivalLines();
+      const pool = counting.team === -1 ? lines.blank
+        : counting.team === 1 ? lines.rivalScores : lines.emberScores;
+      this.rivalLine = pool[(this.end - 1) % pool.length];
     }
     if (counting.team !== -1) this.celebrate(HOUSE.x, HOUSE.y, counting.team);
     audio.chime(counting.team === 0);
     announce(`End ${this.end}: ${counting.team === -1 ? 'blank' : `${TEAMS[counting.team].name} scores ${counting.count}`}. Ember ${this.totals[0]}, Glacier ${this.totals[1]}.`);
   }
-
   advanceFromSummary() {
     if (this.end >= this.endsTotal) {
       if (this.totals[0] === this.totals[1]) {
@@ -445,15 +524,38 @@ class Game {
         this.recordCareer();
         const winner = this.totals[0] > this.totals[1] ? 0 : 1;
         this.celebrate(HOUSE.x, HOUSE.y, winner);
+        if (this.mode === 'tour') this.recordTourResult(winner === 0);
+        this.pushTicker(winner === 0 ? `🏆 ${this.displayName(0)} wins ${this.totals[0]}:${this.totals[1]}${this.mode === 'tour' ? ` at ${this.venue.name}` : ''}`
+          : `🏆 ${this.displayName(1)} wins ${this.totals[1]}:${this.totals[0]}${this.mode === 'tour' ? ` at ${this.venue.name}` : ''}`);
       }
     } else {
       this.end++;
       this.startEnd();
     }
   }
-
+  // Tour progression persists in the career record; losing never revokes
+  // an unlock, and beating the Aurora Queen earns the Crown trophy.
+  recordTourResult(won) {
+    const tour = this.career.tour;
+    const wasUnlocked = tour.unlocked;
+    if (won) {
+      if (!tour.beaten.includes(this.tourStage)) tour.beaten.push(this.tourStage);
+      tour.unlocked = Math.max(tour.unlocked, Math.min(SKIPS.length, this.tourStage + 2));
+      if (this.tourStage === SKIPS.length - 1 && !tour.champion) {
+        tour.champion = true;
+        tour.trophies++;
+      }
+    }
+    this.tourResult = {
+      won,
+      unlockedNext: won && tour.unlocked > wasUnlocked && this.tourStage < SKIPS.length - 1,
+      champion: won && this.tourStage === SKIPS.length - 1,
+    };
+    this.rivalLine = won ? this.skip.lines.lose : this.skip.lines.win;
+    saveCareer(this.career);
+  }
   recordCareer() {
-    if (this.careerRecorded || this.mode !== 'match') return;
+    if (this.careerRecorded || (this.mode !== 'match' && this.mode !== 'tour')) return;
     this.careerRecorded = true;
     this.career.matches++;
     if (this.totals[0] > this.totals[1]) this.career.wins++;
@@ -461,11 +563,9 @@ class Game {
     else this.career.draws++;
     saveCareer(this.career);
   }
-
   showBanner(title, sub, team) {
     this.banner = { title, sub, team, life: 2.6 };
   }
-
   celebrate(x, y, team) {
     const colours = team === 0
       ? ['#ffb454', '#e5484d', '#ffe1a0', '#64e0b2']
@@ -482,11 +582,7 @@ class Game {
       });
     }
   }
-
-  // Granite on granite, scaled by closing speed: a light tap is a small
   // kiss of sparks, a firm takeout throws a shockwave ring, a contact
-  // flash, a spray of ice chips and a short camera shudder. Both stones
-  // flash and pop elastically so the eye catches who hit whom.
   registerImpact(e, team) {
     const strength = clamp(e.impact / 280, 0, 1);
     const x = (e.a.x + e.b.x) / 2;
@@ -501,7 +597,6 @@ class Game {
       s.pop = Math.max(s.pop || 0, strength);
       s.popAge = 0;
     }
-    // Heavy hits shudder the camera a few pixels; light taps barely stir it.
     this.shakeAmp = Math.max(this.shakeAmp, Math.pow(strength, 1.5) * 7);
     const sparks = Math.round(7 + strength * 48);
     for (let i = 0; i < sparks; i++) {
@@ -530,7 +625,6 @@ class Game {
     }
     if (this.particles.length > 340) this.particles.splice(0, this.particles.length - 340);
   }
-
   // ---- replay ---------------------------------------------------------------
   startReplay() {
     if (!this.lastReplay || this.phase === 'sliding' || this.phase === 'replay') return;
@@ -545,14 +639,12 @@ class Game {
     this.phase = 'replay';
     this.instruction = 'Replay — click or press V / Esc to return.';
   }
-
   endReplay() {
     if (!this.replay) return;
     this.phase = this.replay.returnPhase;
     this.replay = null;
     if (this.phase === 'aim') this.updatePrediction();
   }
-
   replayFrame() {
     if (!this.replay) return null;
     const { frames, time } = this.replay;
@@ -577,8 +669,6 @@ class Game {
       }),
     };
   }
-
-  // ---- per-frame update -------------------------------------------------------
   update(dt) {
     if (this.paused || this.showHelp) return;
     this.time += dt;
@@ -614,7 +704,6 @@ class Game {
       p.vx *= 0.985;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
-
     let target = { scale: 1, x: 548, y: SHEET.centerY };
     if (this.phase === 'sliding' && this.sliding) {
       target = {
@@ -629,27 +718,23 @@ class Game {
     this.camera.scale += (target.scale - this.camera.scale) * k;
     this.camera.x += (target.x - this.camera.x) * k;
     this.camera.y += (target.y - this.camera.y) * k;
-
     if (this.phase === 'replay' && this.replay) {
       this.replay.time += dt;
       if (this.replay.time >= this.replay.duration + 0.7) this.endReplay();
       return;
     }
-
     if (this.phase === 'charge' && this.aim.charging) {
       this.aim.charge += dt * 0.62 * (this.aim.chargeDir || 1);
       if (this.aim.charge >= 1) { this.aim.charge = 1; this.aim.chargeDir = -1; }
       if (this.aim.charge <= 0) { this.aim.charge = 0; this.aim.chargeDir = 1; }
       this.updatePrediction();
     }
-
     if (this.phase === 'aiAim') {
       this.aiTimer -= dt;
       if (this.aiTimer <= 0) {
         this.deliver(1, this.aiPlan.angle, this.aiPlan.speed, this.aiPlan.spin);
       }
     }
-
     if (this.phase === 'sliding' && this.sliding) {
       const { stone, team } = this.sliding;
       if (this.isHuman(team)) {
@@ -658,7 +743,7 @@ class Game {
         this.sliding.aiSweepClock -= dt;
         if (this.sliding.aiSweepClock <= 0) {
           this.sliding.aiSweepClock = 0.45;
-          const skill = DIFFICULTIES[this.difficultyKey].aiSweepSkill;
+          const skill = this.rivalDifficulty().aiSweepSkill;
           const predicted = predictPath(this.stones.filter((s) => s !== stone),
             stone.x, stone.y, Math.atan2(stone.vy, stone.vx), speedOf(stone), stone.spin,
             false, this.ice.env);
@@ -673,7 +758,8 @@ class Game {
         if (e.impact > 46) {
           this.showBanner('TAKEOUT!', 'Granite on granite — that stone is gone.', team);
           this.banner.life = 1.5;
-          if (team === 0 && this.mode === 'match') {
+          this.pushTicker(`💥 TAKEOUT by ${this.displayName(team)} — granite on granite at ${Math.round(e.impact)} pace`);
+          if (team === 0 && (this.mode === 'match' || this.mode === 'tour')) {
             this.career.takeouts++;
             saveCareer(this.career);
           }
@@ -725,20 +811,34 @@ class Game {
       }
     }
   }
-
-  // ---- buttons --------------------------------------------------------------
   buttons() {
     const list = [];
+    if (this.phase === 'tourMap') {
+      SKIPS.forEach((skip, i) => {
+        list.push({
+          id: `tour-stage-${i}`, group: 'tour-stage', stage: i,
+          label: skip.name, disabled: i >= this.career.tour.unlocked,
+          x: 70 + i * 296, y: 300, w: 278, h: 330,
+          active: i === Math.min(this.career.tour.unlocked - 1, SKIPS.length - 1),
+        });
+      });
+      list.push({ id: 'tour-back', group: 'tour', label: '← MAIN MENU', x: 70, y: 668, w: 200, h: 52, fontSize: 15 });
+      if (this.showHelp) {
+        list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
+      }
+      return list;
+    }
     if (this.phase === 'title') {
       const cards = [
-        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: 'Ember vs Sigrid Frost', detail: 'Coin toss for hammer · guards, takeouts · fresh ice every restart' },
-        { id: 'mode-challenge', mode: 'challenge', title: 'CHALLENGE', sub: '6 shot puzzles', detail: 'Draw, freeze, double takeout, steal — fresh layout on every retry' },
+        { id: 'mode-tour', mode: 'tour', title: 'CHAMPIONSHIP', sub: '4 rival skips · 4 venues', detail: 'Beat each skip to unlock the next venue and the Crown trophy' },
+        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: 'Ember vs Sigrid Frost', detail: 'Coin-toss hammer · storm end · fresh ice every restart' },
+        { id: 'mode-challenge', mode: 'challenge', title: 'CHALLENGE', sub: '6 shot puzzles · 18 stars', detail: 'Draw, freeze, double takeout, steal — fresh layout on every retry' },
         { id: 'mode-2p', mode: '2p', title: '2P LOCAL', sub: 'Two players, one sheet', detail: 'Hot-seat duel · coin-toss hammer · full scoring rules' },
       ];
       cards.forEach((c, i) => {
         list.push({
           ...c, group: 'mode', label: c.title,
-          x: 70 + i * 396, y: 252, w: 368, h: 132,
+          x: 70 + i * 296, y: 252, w: 278, h: 132,
           active: this.menuMode === c.mode,
         });
       });
@@ -752,6 +852,8 @@ class Game {
             active: this.selectedChallenge === def.id,
           });
         });
+      } else if (this.menuMode === 'tour') {
+        // Tour progress strip is drawn by the menu renderer; PLAY opens the map.
       } else {
         [2, 4, 6].forEach((n, i) => {
           list.push({
@@ -775,7 +877,9 @@ class Game {
         }
       }
       list.push({
-        id: 'play', group: 'title', label: this.menuMode === 'challenge' ? 'PLAY CHALLENGE' : 'PLAY',
+        id: 'play', group: 'title',
+        label: this.menuMode === 'challenge' ? 'PLAY CHALLENGE'
+          : this.menuMode === 'tour' ? 'OPEN TOUR MAP' : 'PLAY',
         x: 880, y: 566, w: 330, h: 62, fontSize: 21, active: true,
       });
       list.push({ id: 'help', group: 'title', label: 'HOW TO PLAY', x: 70, y: 566, w: 200, h: 62, fontSize: 15 });
@@ -784,7 +888,6 @@ class Game {
       }
       return list;
     }
-
     WEIGHT_CALLS.forEach((call, i) => {
       list.push({
         id: `call-${call.id}`, group: 'call', label: call.label,
@@ -808,15 +911,27 @@ class Game {
       { id: 'restart', group: 'rail', label: 'RESTART', x: 1178, y: 654, w: 72, h: 34, fontSize: 11 },
     );
     if (this.phase === 'endSummary' || this.phase === 'matchSummary') {
-      list.push({
-        id: 'summary-next', group: 'summary',
-        label: this.phase === 'matchSummary' ? 'PLAY AGAIN' : this.end >= this.endsTotal ? 'FINAL RESULT' : 'NEXT END',
-        x: 470, y: 520, w: 230, h: 48, fontSize: 16, active: true,
-      });
-      list.push({
-        id: 'summary-menu', group: 'summary', label: 'MAIN MENU',
-        x: 714, y: 520, w: 170, h: 48, fontSize: 15,
-      });
+      if (this.phase === 'matchSummary' && this.mode === 'tour') {
+        const won = this.tourResult && this.tourResult.won;
+        const hasNext = won && this.tourStage < SKIPS.length - 1;
+        list.push({
+          id: hasNext ? 'tour-next' : 'tour-retry', group: 'summary',
+          label: hasNext ? `NEXT: ${SKIPS[this.tourStage + 1].short} →` : won ? 'DEFEND THE CROWN' : 'RETRY STAGE',
+          x: 380, y: 520, w: 230, h: 48, fontSize: 15, active: true,
+        });
+        list.push({ id: 'tour-map', group: 'summary', label: 'TOUR MAP', x: 624, y: 520, w: 150, h: 48, fontSize: 15 });
+        list.push({ id: 'summary-menu', group: 'summary', label: 'MAIN MENU', x: 788, y: 520, w: 140, h: 48, fontSize: 15 });
+      } else {
+        list.push({
+          id: 'summary-next', group: 'summary',
+          label: this.phase === 'matchSummary' ? 'PLAY AGAIN' : this.end >= this.endsTotal ? 'FINAL RESULT' : 'NEXT END',
+          x: 470, y: 520, w: 230, h: 48, fontSize: 16, active: true,
+        });
+        list.push({
+          id: 'summary-menu', group: 'summary', label: 'MAIN MENU',
+          x: 714, y: 520, w: 170, h: 48, fontSize: 15,
+        });
+      }
     }
     if (this.phase === 'challengeResult') {
       const idx = CHALLENGES.indexOf(this.challenge.def);
@@ -831,7 +946,6 @@ class Game {
     }
     return list;
   }
-
   pressButton(id) {
     audio.ensure();
     if (id.startsWith('call-')) {
@@ -846,8 +960,15 @@ class Game {
     else if (id === 'help' || id === 'help-close') this.showHelp = !this.showHelp;
     else if (id === 'restart') {
       if (this.mode === 'challenge' && this.challenge) this.startChallenge(this.challenge.def.id);
+      else if (this.mode === 'tour') this.startTourStage(this.tourStage);
       else this.startMatch();
-    } else if (id === 'menu' || id === 'summary-menu') this.toTitle();
+    } else if (id === 'tour-back' || id === 'tour-map') this.openTourMap();
+    else if (id.startsWith('tour-stage-')) {
+      const stage = Number(id.slice(11));
+      if (stage < this.career.tour.unlocked) this.startTourStage(stage);
+    } else if (id === 'tour-next') this.startTourStage(Math.min(this.tourStage + 1, SKIPS.length - 1));
+    else if (id === 'tour-retry') this.startTourStage(this.tourStage);
+    else if (id === 'menu' || id === 'summary-menu') this.toTitle();
     else if (id === 'replay') {
       if (this.phase === 'replay') this.endReplay();
       else this.startReplay();
@@ -866,7 +987,6 @@ class Game {
       else this.advanceFromSummary();
     }
   }
-
   viewState() {
     return {
       phase: this.phase,
@@ -897,7 +1017,18 @@ class Game {
       instruction: this.instruction,
       difficultyLabel: this.mode === '2p' ? '2P LOCAL'
         : this.mode === 'challenge' ? 'CHALLENGE'
-          : DIFFICULTIES[this.difficultyKey].label,
+          : this.mode === 'tour' ? `TOUR ${this.tourStage + 1}/4`
+            : DIFFICULTIES[this.difficultyKey].label,
+      skip: this.skip,
+      venue: this.venue,
+      tourStage: this.tourStage,
+      tour: this.career.tour,
+      tourResult: this.tourResult,
+      storm: this.storm,
+      stormEnd: this.stormEnd,
+      ticker: this.ticker,
+      tickerBorn: this.tickerBorn,
+      coverOverlay: this.coverOverlay,
       paused: this.paused,
       showHelp: this.showHelp,
       hoverId: this.hoverId,
@@ -916,33 +1047,33 @@ class Game {
       hasReplay: !!this.lastReplay,
     };
   }
-
-  // ---- staged scenes for screenshots: real renders, consistent state ------
   stageShot(scene) {
     this.frozen = true;
     this.time = 3.2;
     const stagedCareer = {
       matches: 14, wins: 9, losses: 4, draws: 1, takeouts: 23,
       stars: { 'draw-button': 3, 'takeout-shot': 2, 'guard-house': 3, 'double-takeout': 1, 'freeze': 2 },
+      tour: { unlocked: 3, beaten: [0, 1], trophies: 0, champion: false },
     };
+    this.career = stagedCareer;
     const keenWithRibbons = () => this.setIce(ICE_CONDITIONS[0], [
       { kind: 'cold', x: 520, y: SHEET.centerY, w: 96, angle: 0.2 },
       { kind: 'warm', x: 700, y: SHEET.centerY, w: 62, angle: -0.15 },
     ]);
-
-    if (scene === 'cover') {
-      this.phase = 'title';
-      this.menuMode = 'match';
-      this.career = stagedCareer;
-      keenWithRibbons();
+    const setTicker = (items) => { this.ticker = items; this.tickerBorn = this.time; };
+    if (scene === 'championship') {
+      this.mode = 'tour';
+      this.menuMode = 'tour';
+      this.tourStage = 2;
+      this.skip = SKIPS[2];
+      this.venue = VENUES[2];
+      this.phase = 'tourMap';
+      this.instruction = 'Championship Tour — beat each skip to unlock the next venue.';
       return;
     }
-
     if (scene === 'challenge') {
-      this.career = stagedCareer;
       this.startChallenge('double-takeout');
       // Deterministic with ?seed=: skip a heavy-ice layout, where the
-      // staged double's shooter always deflects off the sheet.
       for (let i = 0; i < 8 && this.ice.condition.id === 'heavy'; i++) {
         this.startChallenge('double-takeout');
       }
@@ -985,29 +1116,88 @@ class Game {
       this.updatePrediction();
       return;
     }
-
-    this.mode = 'match';
-    this.end = 3;
-    this.scores = [[2, 0], [0, 1]];
-    this.totals = [2, 1];
-    this.hammer = 0;
-    this.career = stagedCareer;
-    keenWithRibbons();
-    this.rivalLine = RIVAL.lines.start[0];
-
-    if (scene === 'aim') {
+    if (scene === 'cover') {
+      // The cover is a real Championship Tour end, mid-delivery: house full
+      // of both colours, sweepers working a brushed trail, big score,
+      // hammer and end on the board, commentary running — title overlaid.
+      this.mode = 'tour';
+      this.menuMode = 'tour';
+      this.tourStage = 2;
+      this.skip = SKIPS[2];
+      this.venue = VENUES[2];
+      this.end = 5;
+      this.endsTotal = 6;
+      this.scores = [[2, 0], [0, 1], [1, 0], [1, 2]];
+      this.totals = [4, 3];
+      this.hammer = 0;
+      this.stormEnd = 6;
+      this.storm = false;
+      this.setIce(ICE_CONDITIONS[0], [
+        { kind: 'cold', x: 505, y: SHEET.centerY, w: 118, angle: 0.18 },
+        { kind: 'warm', x: 705, y: SHEET.centerY, w: 74, angle: -0.14 },
+      ]);
       this.stones = [
-        placed(1, HOUSE.x - 18, HOUSE.y - 28),   // Glacier shot stone
+        placed(1, HOUSE.x - 20, HOUSE.y - 30),   // Yuna lies shot
+        placed(0, HOUSE.x + 26, HOUSE.y + 44),
+        placed(0, HOUSE.x + 74, HOUSE.y - 58),
+        placed(1, HOUSE.x + 96, HOUSE.y + 26),
+        placed(1, HOUSE.x - 188, HOUSE.y - 46),  // guard
+        placed(0, HOUSE.x - 142, HOUSE.y + 108),
+        placed(1, HOUSE.x - 96, HOUSE.y + 132),
+      ];
+      const runner = placed(0, 618, 512);
+      runner.vx = 305; runner.vy = -58; runner.moving = true; runner.spin = -0.85;
+      this.stones.push(runner);
+      this.thrown = [5, 5];
+      this.turnTeam = 0;
+      this.phase = 'sliding';
+      this.sliding = { stone: runner, team: 0, sweeping: true };
+      this.trails = [...trailBehind(runner, 15, true), ...trailBehind(runner, 9, false)];
+      this.rivalLine = SKIPS[2].lines.start[0];
+      this.instruction = 'SWEEP! Ember carrying it past the guard — Yuna still lies shot.';
+      setTicker([
+        '🏆 Championship Tour — Ember vs YUNA PARK (The Lantern Surgeon) at LANTERN VILLAGE ICE',
+        '🥷 STEAL! Yuna scores 2 without the hammer — 4:3',
+        '⚡ Aurora storm forecast: end 6 — ribbons widen, friction ×0.88, curl ×1.35',
+        '🎯 Yuna lies shot, 36px from the button',
+      ]);
+      this.coverOverlay = true;
+      this.camera = { scale: 1, x: 548, y: SHEET.centerY };
+      return;
+    }
+    if (scene === 'aim') {
+      // Aurora Storm end at the Crown: four wide ribbons, storm physics in
+      // the preview line, Ingrid waiting with the hammer situation live.
+      this.mode = 'tour';
+      this.menuMode = 'tour';
+      this.tourStage = 3;
+      this.skip = SKIPS[3];
+      this.venue = VENUES[3];
+      this.end = 4;
+      this.endsTotal = 6;
+      this.scores = [[0, 2], [2, 0], [1, 1]];
+      this.totals = [3, 3];
+      this.hammer = 0;
+      this.stormEnd = 4;
+      this.storm = true;
+      this.setIce(ICE_CONDITIONS[3], [
+        { kind: 'cold', x: 420, y: SHEET.centerY, w: 150, angle: 0.22 },
+        { kind: 'warm', x: 565, y: SHEET.centerY, w: 128, angle: -0.16 },
+        { kind: 'cold', x: 700, y: SHEET.centerY, w: 142, angle: 0.12 },
+        { kind: 'warm', x: 815, y: SHEET.centerY, w: 96, angle: -0.2 },
+      ]);
+      this.stones = [
+        placed(1, HOUSE.x - 18, HOUSE.y - 28),
         placed(0, HOUSE.x + 34, HOUSE.y + 52),
         placed(1, HOUSE.x + 72, HOUSE.y + 30),
-        placed(1, HOUSE.x - 184, HOUSE.y - 40),  // guard blocking the takeout
+        placed(1, HOUSE.x - 184, HOUSE.y - 40),
         placed(0, HOUSE.x - 128, HOUSE.y + 104),
       ];
       this.thrown = [2, 3];
       this.turnTeam = 0;
       let best = null;
-      for (let by = HOUSE.y - 130; by <= HOUSE.y + 130; by += 5) {
-        for (let charge = 0.22; charge <= 0.44; charge += 0.01) {
+      for (let by = HOUSE.y - 150; by <= HOUSE.y + 150; by += 5) {
+        for (let charge = 0.18; charge <= 0.42; charge += 0.01) {
           this.aim.broom = { x: HOUSE.x - 40, y: by };
           this.aim.spin = by < HOUSE.y ? 0.85 : -0.85;
           this.aim.charge = charge;
@@ -1018,7 +1208,7 @@ class Game {
           const d = Math.hypot(stop.x - (HOUSE.x - 4), stop.y - (HOUSE.y + 10));
           const counting = this.predictedCounting;
           const score = (counting.team === 0 ? counting.count * 60 : 0) - d
-            - Math.abs(charge - 0.33) * 30;
+            - Math.abs(charge - 0.3) * 30;
           if (!best || score > best.score) best = { score, by, charge, spin: this.aim.spin };
         }
       }
@@ -1028,9 +1218,71 @@ class Game {
       this.aim.charging = true;
       this.aim.call = 'draw';
       this.phase = 'charge';
-      this.instruction = 'Ride the cold ribbon — release at draw weight.';
+      this.rivalLine = SKIPS[3].lines.start[1];
+      this.instruction = '⚡ Storm ice — friction ×0.88, curl ×1.35. Ride the cold ribbon home.';
+      setTicker([
+        '⚡ AURORA STORM END 4 — 4 wide ribbons, sheet runs fast and curls hard',
+        '🎯 Ingrid lies shot, 34px from the button',
+        '🔨 Ember holds the hammer — last stone can take the end',
+      ]);
       this.updatePrediction();
-    } else if (scene === 'takeout') {
+      return;
+    }
+    if (scene === 'score') {
+      // Championship won: the Aurora Crown trophy over the final house.
+      this.mode = 'tour';
+      this.menuMode = 'tour';
+      this.tourStage = 3;
+      this.skip = SKIPS[3];
+      this.venue = VENUES[3];
+      this.end = 6;
+      this.endsTotal = 6;
+      this.scores = [[0, 2], [2, 0], [1, 1], [0, 1], [2, 0], [1, 0]];
+      this.totals = [6, 4];
+      this.hammer = 1;
+      this.stormEnd = 5;
+      this.storm = false;
+      this.career.tour = { unlocked: 4, beaten: [0, 1, 2, 3], trophies: 1, champion: true };
+      this.tourResult = { won: true, unlockedNext: false, champion: true };
+      this.setIce(ICE_CONDITIONS[0], [
+        { kind: 'cold', x: 500, y: SHEET.centerY, w: 124, angle: 0.16 },
+        { kind: 'warm', x: 690, y: SHEET.centerY, w: 92, angle: -0.12 },
+        { kind: 'cold', x: 800, y: SHEET.centerY, w: 84, angle: 0.2 },
+      ]);
+      this.stones = [
+        placed(0, HOUSE.x - 24, HOUSE.y - 30),
+        placed(0, HOUSE.x + 20, HOUSE.y + 38),
+        placed(1, HOUSE.x + 78, HOUSE.y - 52),
+        placed(1, HOUSE.x - 150, HOUSE.y + 92),
+        placed(0, HOUSE.x - 196, HOUSE.y - 60),
+        placed(1, HOUSE.x + 118, HOUSE.y + 66),
+      ];
+      this.thrown = [6, 6];
+      this.phase = 'matchSummary';
+      this.rivalLine = SKIPS[3].lines.lose;
+      this.instruction = 'Match complete — Aurora Crown champion.';
+      setTicker([
+        '💥 TAKEOUT by Ember — granite on granite at 212 pace',
+        '🏆 Ember wins 6:4 at AURORA CROWN COLOSSEUM — CHAMPION',
+      ]);
+      this.camera = { scale: 1.03, x: 760, y: SHEET.centerY };
+      this.celebrate(HOUSE.x, HOUSE.y, 0);
+      for (const p of this.particles) {
+        p.x += p.vx * 0.55;
+        p.y += p.vy * 0.55 + 20;
+        p.life = 1.6;
+      }
+      return;
+    }
+    this.mode = 'match';
+    this.end = 3;
+    this.endsTotal = 4;
+    this.scores = [[2, 0], [0, 1]];
+    this.totals = [2, 1];
+    this.hammer = 0;
+    keenWithRibbons();
+    this.rivalLine = RIVAL.lines.start[0];
+    if (scene === 'takeout') {
       this.stones = [
         placed(1, HOUSE.x - 18, HOUSE.y - 22),
         placed(0, HOUSE.x + 58, HOUSE.y + 48),
@@ -1047,7 +1299,6 @@ class Game {
       this.sliding = { stone: runner, team: 0, sweeping: false };
       this.trails = trailBehind(runner, 16, false);
       this.sparks = sparksAt(HOUSE.x - 120, HOUSE.y - 44, this.rng);
-      // Frozen mid-impact: shockwave, contact flash and stone pop on show.
       this.impacts = [{
         x: HOUSE.x - 120, y: HOUSE.y - 44, age: 0.14, life: 0.9,
         strength: 0.92, colour: TEAMS[0].accent,
@@ -1057,42 +1308,14 @@ class Game {
       this.shakeAmp = 3.5;
       this.banner = { title: 'TAKEOUT!', sub: 'Granite on granite — that stone is gone.', team: 0, life: 2 };
       this.instruction = 'Ember stone running…';
+      setTicker(['💥 TAKEOUT by Ember — granite on granite at 248 pace']);
       this.camera = { scale: 1.045, x: 820, y: 420 };
-    } else if (scene === 'score') {
-      this.stones = [
-        placed(0, HOUSE.x - 24, HOUSE.y - 30),
-        placed(0, HOUSE.x + 20, HOUSE.y + 38),
-        placed(1, HOUSE.x + 78, HOUSE.y - 52),
-        placed(1, HOUSE.x - 150, HOUSE.y + 92),
-        placed(0, HOUSE.x - 196, HOUSE.y - 60),
-        placed(1, HOUSE.x + 118, HOUSE.y + 66),
-      ];
-      this.thrown = [6, 6];
-      this.phase = 'endSummary';
-      this.end = 3;
-      this.scores = [[2, 0], [0, 1], [2, 0]];
-      this.totals = [4, 1];
-      this.hammer = 1;
-      this.endResult = {
-        end: 3, team: 0, count: 2,
-        note: 'Ember steals the end. The crowd approves.',
-      };
-      this.rivalLine = RIVAL.lines.emberScores[0];
-      this.instruction = 'End complete.';
-      this.camera = { scale: 1.03, x: 760, y: SHEET.centerY };
-      this.celebrate(HOUSE.x, HOUSE.y, 0);
-      for (const p of this.particles) {
-        p.x += p.vx * 0.55;
-        p.y += p.vy * 0.55 + 20;
-        p.life = 1.6;
-      }
     } else {
       this.phase = 'title';
-      this.menuMode = 'match';
+      this.menuMode = 'tour';
     }
   }
 }
-
 function placed(team, x, y) {
   const stone = makeStone(team, x, y);
   stone.delivered = true;
@@ -1100,7 +1323,6 @@ function placed(team, x, y) {
   stone.angle = (stone.id * 1.37) % (Math.PI * 2);
   return stone;
 }
-
 function trailBehind(stone, count, brushed) {
   const angle = Math.atan2(stone.vy, stone.vx);
   return Array.from({ length: count }, (_, i) => ({
@@ -1111,7 +1333,6 @@ function trailBehind(stone, count, brushed) {
     brushed,
   }));
 }
-
 function sparksAt(x, y, rng) {
   return Array.from({ length: 52 }, (_, i) => {
     const a = rng() * Math.PI * 2;
@@ -1125,14 +1346,11 @@ function sparksAt(x, y, rng) {
     };
   });
 }
-
 function announce(text) {
   if (statusLine) statusLine.textContent = text;
 }
-
 const game = new Game();
 window.__curling = game;
-
 function toLogical(event) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -1140,11 +1358,9 @@ function toLogical(event) {
     y: (event.clientY - rect.top) / rect.height * VIEW.height,
   };
 }
-
 function buttonAt(x, y) {
   return game.buttons().find((b) => !b.disabled && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
 }
-
 canvas.addEventListener('pointermove', (event) => {
   const p = toLogical(event);
   game.mouse.x = p.x;
@@ -1160,7 +1376,6 @@ canvas.addEventListener('pointermove', (event) => {
     game.updatePrediction();
   }
 });
-
 canvas.addEventListener('pointerdown', (event) => {
   audio.ensure();
   const p = toLogical(event);
@@ -1184,7 +1399,6 @@ canvas.addEventListener('pointerdown', (event) => {
     game.instruction = 'Release at the weight you called…';
   }
 });
-
 window.addEventListener('pointerup', () => {
   const wasDown = game.mouse.down;
   game.mouse.down = false;
@@ -1198,7 +1412,6 @@ window.addEventListener('pointerup', () => {
     }
   }
 });
-
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (key === ' ') {
@@ -1222,16 +1435,19 @@ window.addEventListener('keydown', (event) => {
   else if (key === 'escape') {
     if (game.phase === 'replay') game.endReplay();
     else if (game.showHelp) game.showHelp = false;
+    else if (game.phase === 'tourMap') game.toTitle();
     else if (game.phase !== 'title') game.toTitle();
   } else if (key === 'enter') {
     if (game.phase === 'title') game.startSelected();
+    else if (game.phase === 'tourMap') {
+      game.startTourStage(Math.min(game.career.tour.unlocked - 1, SKIPS.length - 1));
+    }
     else if (game.phase === 'endSummary' || game.phase === 'matchSummary') game.pressButton('summary-next');
     else if (game.phase === 'challengeResult') {
       game.pressButton(game.challenge.result.success ? 'challenge-next' : 'challenge-retry');
     }
   }
 });
-
 window.addEventListener('keyup', (event) => {
   if (event.key === ' ') {
     game.spaceDown = false;
@@ -1245,7 +1461,6 @@ window.addEventListener('keyup', (event) => {
     }
   }
 });
-
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
