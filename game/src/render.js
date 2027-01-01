@@ -6,11 +6,11 @@
 import {
   BACK_LINE_X, CENTER_LINE_Y, HACK, HOG_LINE_X, HOUSE, RIBBON_KINDS, RIVAL,
   SHEET, STONE_RADIUS, TEAMS, TEE_LINE_X, VIEW, WEIGHT_CALLS, clamp, makeRng,
-} from './config.js';
-import { countingStones } from './ai.js';
-import { t as t_, dataText } from './i18n.js';
-import { SKIPS, STORM, VENUES } from './tour.js';
-import { distanceToButton } from './physics.js';
+} from './config.js?v=20270102-zh1';
+import { countingStones } from './ai.js?v=20270102-zh1';
+import { t as t_, dataText } from './i18n.js?v=20270102-zh1';
+import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-zh1';
+import { distanceToButton } from './physics.js?v=20270102-zh1';
 const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
 const INK = '#eef7ff';
 const DIM = '#a8cdea';

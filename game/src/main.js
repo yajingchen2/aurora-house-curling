@@ -11,14 +11,14 @@
 import {
   DIFFICULTIES, HACK, HOG_LINE_X, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
-} from './config.js';
-import { makeStone, predictPath, speedOf, stepStones } from './physics.js';
-import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js';
-import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js';
-import { SKIPS, STORM, VENUES } from './tour.js';
-import { Renderer } from './render.js';
-import { t, dataText, LINES_ZH } from './i18n.js';
-import { RinkAudio } from './audio.js';
+} from './config.js?v=20270102-zh1';
+import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-zh1';
+import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-zh1';
+import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-zh1';
+import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-zh1';
+import { Renderer } from './render.js?v=20270102-zh1';
+import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-zh1';
+import { RinkAudio } from './audio.js?v=20270102-zh1';
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;

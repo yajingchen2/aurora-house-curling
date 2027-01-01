@@ -1,6 +1,6 @@
 // The Glacier skip: reads the house, calls a shot (draw, guard, raise or
-import { HACK, HOUSE, STONE_RADIUS, clamp } from './config.js';
-import { distanceToButton, expectedCurlDrift, isInHouse, predictPath, speedForDistance, speedOf } from './physics.js';
+import { HACK, HOUSE, STONE_RADIUS, clamp } from './config.js?v=20270102-zh1';
+import { distanceToButton, expectedCurlDrift, isInHouse, predictPath, speedForDistance, speedOf } from './physics.js?v=20270102-zh1';
 export function countingStones(stones) {
   const inHouse = stones.filter((s) => !s.removed && isInHouse(s));
   if (!inHouse.length) return { team: -1, count: 0, shot: null };
