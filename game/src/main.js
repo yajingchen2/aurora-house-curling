@@ -11,14 +11,14 @@
 import {
   DIFFICULTIES, HACK, HOG_LINE_X, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
-} from './config.js?v=20270102-fp2';
-import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-fp2';
-import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-fp2';
-import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-fp2';
-import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-fp2';
-import { Renderer } from './render.js?v=20270102-fp2';
-import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-fp2';
-import { RinkAudio } from './audio.js?v=20270102-fp2';
+} from './config.js?v=20270102-rv1';
+import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-rv1';
+import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-rv1';
+import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-rv1';
+import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-rv1';
+import { Renderer } from './render.js?v=20270102-rv1';
+import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-rv1';
+import { RinkAudio } from './audio.js?v=20270102-rv1';
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;
@@ -96,10 +96,6 @@ class Game {
     this.editingName = null;   // legacy mirror of namePrompt.active
     this.namePrompt = null;    // centred ENTER YOUR NAME modal, after PLAY
     this.touchMode = false;    // hint wording switches after first touch
-    // Sweeper first-person cam (small picture-in-picture, top-left): pops
-    // up by itself on release, fades out after the stone stops. Purely a
-    // view — physics, balance and scoring never read it.
-    this.fpCam = { open: false, heading: 0, releasedAt: -9, linger: null, lingerUntil: 0 };
     this.guide = null;         // first-match how-to overlay { until }
     this.mouse = { x: HOUSE.x, y: HOUSE.y, down: false };
     this.spaceDown = false;
@@ -306,8 +302,6 @@ class Game {
     return `${this.storm ? `${this.L('stormWord')} · ` : ''}${cond}${names ? ` · ${names}` : ''}`;
   }
   toTitle() {
-    this.fpCam.open = false;
-    this.fpCam.linger = null;
     this.namePrompt = null;
     this.editingName = null;
     this.phase = 'splash';   // opening screen: start / language / intro
@@ -499,10 +493,6 @@ class Game {
     this.thrown[team]++;
     if (this.mode === 'challenge' && team === 0) this.challenge.mine.push(stone);
     this.sliding = { stone, team, sweeping: false, sweepPower: 0, scratchClock: 0, trailClock: 0, aiSweepClock: 0, chipClock: 0 };
-    this.fpCam.open = true;   // release = the sweeper cam pops up by itself
-    this.fpCam.heading = angle;
-    this.fpCam.releasedAt = this.time;
-    this.fpCam.linger = null;
     this.phase = 'sliding';
     this.settleTimer = 0;
     this.recording = { team, clock: 0, frames: [this.snapshot(0, false)] };
@@ -548,8 +538,6 @@ class Game {
   }
   finishStone() {
     const { stone, team } = this.sliding;
-    this.fpCam.linger = { x: stone.x, y: stone.y, team, heading: this.fpCam.heading };
-    this.fpCam.lingerUntil = this.time + 1.2;
     audio.hush();
     this.sliding = null;
     if (this.recording) {
@@ -800,11 +788,6 @@ class Game {
     };
   }
   update(dt) {
-    if (this.fpCam.open && this.fpCam.linger && this.phase !== 'sliding'
-      && this.time > this.fpCam.lingerUntil) {
-      this.fpCam.open = false;
-      this.fpCam.linger = null;
-    }
     if (this.paused || this.showHelp) return;
     this.time += dt;
     if (this.guide && this.time > this.guide.until) this.dismissGuide();
@@ -873,14 +856,6 @@ class Game {
     }
     if (this.phase === 'sliding' && this.sliding) {
       const { stone, team } = this.sliding;
-      if (speedOf(stone) > 24) {
-        // First-person cam heading eases after the stone, never snaps.
-        const want = Math.atan2(stone.vy, stone.vx);
-        let diff = want - this.fpCam.heading;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        this.fpCam.heading += diff * Math.min(1, dt * 3.2);
-      }
       if (this.isHuman(team)) {
         this.sliding.sweeping = (this.mouse.down || this.spaceDown) && speedOf(stone) > 30;
       } else {
@@ -1266,7 +1241,6 @@ class Game {
       suggestion: this.suggestion(),
       predictedCounting: this.predictedCounting,
       camera: this.camera,
-      fpCam: this.fpCam,
       replay: this.replay,
       replayFrame: this.replayFrame(),
       hasReplay: !!this.lastReplay,
@@ -1398,7 +1372,7 @@ class Game {
           size: 1.8 + this.rng() * 2.6, gravity: 60,
         });
       }
-      this.coverOverlay = true; // fp cam shows on the aim shot; cover title owns this frame
+      this.coverOverlay = true;
       this.camera = { scale: 1, x: 548, y: SHEET.centerY };
       return;
     }
@@ -1456,19 +1430,8 @@ class Game {
       this.aim.call = 'draw';
       this.rivalLine = SKIPS[3].lines.start[1];
       this.updatePrediction();
-      // Stage the moment just after release: stone running through the
-      // storm ribbons, brooms down, sweeper first-person cam popped up.
-      const runner = placed(0, 560, SHEET.centerY + 26);
-      runner.vx = 230; runner.vy = -14; runner.moving = true; runner.angle = 0.6;
-      this.stones.push(runner);
-      this.thrown = [3, 3];
-      this.sliding = { stone: runner, team: 0, sweeping: true, sweepPower: 1,
-        scratchClock: 0, trailClock: 0, aiSweepClock: 0, chipClock: 0 };
-      this.phase = 'sliding';
-      this.fpCam.open = true;
-      this.fpCam.heading = Math.atan2(runner.vy, runner.vx);
-      this.fpCam.releasedAt = this.time - 1.6;
-      this.instruction = '🧹 SWEEP! Riding the cold ribbon home — storm ice, curl ×1.35.';
+      this.phase = 'aim';
+      this.instruction = 'Hold to charge, release to ride the storm ribbons home.';
       setTicker([
         '⚡ AURORA STORM END 4 — 4 wide ribbons, sheet runs fast and curls hard',
         '🎯 Ingrid lies shot, 34px from the button',

@@ -116,34 +116,11 @@ accuracy %), venue, ends and lock state before you play a stone.
   spray of ice chips, both stones flashing and popping, a short camera
   shudder and a layered granite clack — all scaled by impact speed. Scored
   ends burst into aurora confetti, and the camera leans toward the runner.
-- **Sweeper first-person cam** 👁: hold to charge, let go, and the moment
-  the stone slides away a small picture-in-picture box pops up top-left —
-  no clicking needed. You are the sweeper running beside it in pseudo-3D:
-  both brooms scrubbing in the foreground (harder, with ice spray, while
-  you hold to sweep; idling and bobbing when you don't), the stone ahead on
-  the ice, ribbons streaming past, the house growing as you close in. It
-  follows the AI's stone too and fades out just after the stone stops.
-- **Replay**: press `V` or the REPLAY button to watch the last delivery again.
-- **Career**: tour progress and trophy, match record (W–L–D), takeouts,
-  challenge stars and five achievement badges persist in `localStorage`
-  (fully failure-tolerant — the game plays identically where storage is
-  unavailable).
-
-## Play
-
-Serve the `game/` directory with any static file server, or open
-`game/index.html` in desktop Chrome. The game needs no build step, no assets
-and makes no network requests; all sound is synthesised with WebAudio.
-
-- Press PLAY, then type your name in the pop-up (or tap a preset) and START.
-- Move the mouse to aim the broom; the preview line bends through the ribbons.
 - Press `A` / `D` (or the TURN buttons) to choose in-turn or out-turn.
 - **Hold** mouse or `SPACE` to charge — the longer you hold, the farther
   the stone slides — then **release** to throw at the weight shown.
 - **Hold again while your stone travels — if it looks short — to sweep**
   it farther and straighter. The IF SWEPT ring shows the carry first.
-- On release a small first-person sweeper cam pops up top-left by itself
-  and disappears once the stone stops.
 - Keys: `1`–`4` shot calls · `V` replay · `P` pause · `M` mute ·
   `R` restart · `H` help · `Esc` main menu.
 

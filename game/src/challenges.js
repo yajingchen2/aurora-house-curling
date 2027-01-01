@@ -1,7 +1,7 @@
 // Six preset shot challenges. Each stages a real sheet position, gives the
-import { HOUSE, ICE_CONDITIONS, SHEET } from './config.js?v=20270102-fp2';
-import { distanceToButton, isInHouse } from './physics.js?v=20270102-fp2';
-import { countingStones } from './ai.js?v=20270102-fp2';
+import { HOUSE, ICE_CONDITIONS, SHEET } from './config.js?v=20270102-rv1';
+import { distanceToButton, isInHouse } from './physics.js?v=20270102-rv1';
+import { countingStones } from './ai.js?v=20270102-rv1';
 const hx = HOUSE.x;
 const hy = HOUSE.y;
 export const CHALLENGES = [
