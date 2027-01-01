@@ -11,14 +11,14 @@
 import {
   DIFFICULTIES, HACK, HOG_LINE_X, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
-} from './config.js?v=20270102-rv1';
-import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-rv1';
-import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-rv1';
-import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-rv1';
-import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-rv1';
-import { Renderer } from './render.js?v=20270102-rv1';
-import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-rv1';
-import { RinkAudio } from './audio.js?v=20270102-rv1';
+} from './config.js?v=20270102-fp3';
+import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-fp3';
+import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-fp3';
+import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-fp3';
+import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-fp3';
+import { Renderer } from './render.js?v=20270102-fp3';
+import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-fp3';
+import { RinkAudio } from './audio.js?v=20270102-fp3';
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;
@@ -35,6 +35,11 @@ const freshSeed = () => (Math.floor(Math.random() * 4294967296) >>> 0) || 1;
 // ---- career record, kept locally; every access is failure-tolerant --------
 const CAREER_KEY = 'aurora-house-career-v1';
 const LANG_KEY = 'aurora-house-lang';
+const VIEW_KEY = 'aurora-house-view';
+function loadView() {
+  try { return window.localStorage.getItem(VIEW_KEY) === 'first' ? 'first' : 'third'; }
+  catch { return 'third'; }
+}
 function loadLang() {
   try { return window.localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'en'; }
   catch { return 'en'; }
@@ -92,6 +97,7 @@ class Game {
     this.showHelp = false;
     this.showIntro = false;
     this.lang = loadLang();
+    this.viewMode = loadView();   // 'third' top-down sheet | 'first' full-screen eyes-on-ice
     this.hoverId = null;
     this.editingName = null;   // legacy mirror of namePrompt.active
     this.namePrompt = null;    // centred ENTER YOUR NAME modal, after PLAY
@@ -115,6 +121,16 @@ class Game {
     return this.mode === 'tour' ? this.skip.difficulty : DIFFICULTIES[this.difficultyKey];
   }
   L(key) { return t(this.lang, key); }
+  toggleView() {
+    this.viewMode = this.viewMode === 'first' ? 'third' : 'first';
+    try { window.localStorage.setItem(VIEW_KEY, this.viewMode); } catch { /* ignore */ }
+    if (this.viewMode === 'first' && (this.phase === 'aim' || this.phase === 'charge')) {
+      // First-person aim is a direction: park the broom down-sheet so
+      // left/right mouse movement maps cleanly onto the aim line.
+      this.aim.broom = { x: HOUSE.x - 40, y: clamp(this.aim.broom.y, SHEET.top + 24, SHEET.bottom - 24) };
+      this.updatePrediction();
+    }
+  }
   rivalLines() {
     if (this.lang === 'zh') return LINES_ZH[this.mode === 'tour' ? this.skip.id : 'sigrid'];
     return this.mode === 'tour' ? this.skip.lines : RIVAL.lines;
@@ -969,9 +985,10 @@ class Game {
         list.push({ id: 'intro-close', group: 'help', label: L('close'), x: 570, y: 648, w: 140, h: 44, active: true });
         return list;
       }
-      list.push({ id: 'splash-start', group: 'splash', label: L('start'), x: 440, y: 430, w: 400, h: 68, fontSize: 24, active: true });
-      list.push({ id: 'splash-lang', group: 'splash', label: L('language'), x: 440, y: 516, w: 400, h: 56, fontSize: 19 });
-      list.push({ id: 'splash-intro', group: 'splash', label: L('intro'), x: 440, y: 588, w: 400, h: 56, fontSize: 19 });
+      list.push({ id: 'splash-start', group: 'splash', label: L('start'), x: 440, y: 400, w: 400, h: 62, fontSize: 24, active: true });
+      list.push({ id: 'splash-view', group: 'splash', label: L(this.viewMode === 'first' ? 'viewFirst' : 'viewThird'), x: 440, y: 474, w: 400, h: 52, fontSize: 19, active: this.viewMode === 'first' });
+      list.push({ id: 'splash-lang', group: 'splash', label: L('language'), x: 440, y: 534, w: 400, h: 52, fontSize: 19 });
+      list.push({ id: 'splash-intro', group: 'splash', label: L('intro'), x: 440, y: 594, w: 400, h: 52, fontSize: 19 });
       return list;
     }
     if (this.phase === 'tourMap') {
@@ -1050,6 +1067,11 @@ class Game {
       }
       return list;
     }
+    list.push({
+      id: 'view-toggle', group: 'view',
+      label: this.L(this.viewMode === 'first' ? 'viewFirstShort' : 'viewThirdShort'),
+      x: 876, y: 166, w: 160, h: 36, fontSize: 13, active: this.viewMode === 'first',
+    });
     WEIGHT_CALLS.forEach((call, i) => {
       list.push({
         id: `call-${call.id}`, group: 'call', label: this.callLabel(call.id),
@@ -1144,6 +1166,7 @@ class Game {
       try { window.localStorage.setItem(LANG_KEY, this.lang); } catch { /* ignore */ }
     }
     else if (id === 'splash-intro') this.showIntro = true;
+    else if (id === 'splash-view' || id === 'view-toggle') this.toggleView();
     else if (id === 'intro-close') this.showIntro = false;
     else if (id === 'help' || id === 'help-close') this.showHelp = !this.showHelp;
     else if (id === 'restart') {
@@ -1230,6 +1253,8 @@ class Game {
       showHelp: this.showHelp,
       showIntro: this.showIntro,
       lang: this.lang,
+      viewMode: this.viewMode,
+      frozen: !!this.frozen,
       hoverId: this.hoverId,
       buttons: this.buttons(),
       ice: this.ice,
@@ -1377,6 +1402,7 @@ class Game {
       return;
     }
     if (scene === 'aim') {
+      this.viewMode = 'first';   // aim screenshot shows the first-person mode
       // Aurora Storm end at the Crown: four wide ribbons, storm physics in
       // the preview line, Ingrid waiting with the hammer situation live.
       this.mode = 'tour';
@@ -1581,10 +1607,20 @@ canvas.addEventListener('pointermove', (event) => {
   game.hoverId = b ? b.id : null;
   canvas.style.cursor = b ? 'pointer' : 'crosshair';
   if (game.phase === 'aim' || game.phase === 'charge') {
-    game.aim.broom = {
-      x: clamp(p.x, 300, SHEET.right - 8),
-      y: clamp(p.y, SHEET.top + 24, SHEET.bottom - 24),
-    };
+    if (game.viewMode === 'first') {
+      // Eyes on the ice: sliding the mouse left/right swings the aim
+      // direction; the broom stays down-sheet near the house.
+      game.aim.broom = {
+        x: HOUSE.x - 40,
+        y: clamp(SHEET.centerY + (clamp(p.x, SHEET.left, SHEET.right) - 548) * 0.55,
+          SHEET.top + 24, SHEET.bottom - 24),
+      };
+    } else {
+      game.aim.broom = {
+        x: clamp(p.x, 300, SHEET.right - 8),
+        y: clamp(p.y, SHEET.top + 24, SHEET.bottom - 24),
+      };
+    }
     game.updatePrediction();
   }
 });
@@ -1670,7 +1706,7 @@ window.addEventListener('keydown', (event) => {
   else if (key === 'm') game.pressButton('mute');
   else if (key === 'h') game.showHelp = !game.showHelp;
   else if (key === 'r') game.pressButton('restart');
-  else if (key === 'v') game.pressButton('replay');
+  else if (key === 'v') game.toggleView();
   else if (key === 'escape') {
     if (game.phase === 'replay') game.endReplay();
     else if (game.showHelp) game.showHelp = false;

@@ -16,9 +16,9 @@ soft feathered light through the ice, and wind streams across the whole
 arena — a light ambient drift on ordinary ends, a full gusting blow with
 snow on storm ends.
 
-The game opens on a title screen — **Start Game**, **Language**
-(English / 中文, persisted locally; English by default) and **How to
-Play** — before the mode menu. The whole game follows the chosen language — splash, menus, name
+The game opens on a title screen — **Start Game**, **View**
+(first-person / third-person), **Language** (English / 中文, persisted
+locally; English by default) and **How to Play** — before the mode menu. The whole game follows the chosen language — splash, menus, name
 pop-up, match HUD, side rail, ice labels, banners, live commentary,
 challenges, tour map and summaries (player names and rival proper
 nouns stay as written).
@@ -92,6 +92,17 @@ accuracy %), venue, ends and lock state before you play a stone.
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and
   out-turn, and a weight meter with named zones guide every delivery.
+- **Dual view — first-person or third-person**: pick on the opening
+  screen (persisted locally, third-person by default) or press `V` / the
+  👁 button mid-match to switch any time. Third-person is the classic
+  top-down sheet. First-person puts your eyes on the ice: the lane in
+  perspective under the aurora and the far stands, your hand on the
+  handle while you aim and charge (slide the mouse left/right to swing
+  the aim, the predicted path and stop ring painted on the ice), then a
+  sweeper's follow-cam while the stone runs — brooms scrubbing in the
+  foreground, harder while you hold to sweep. The AI's deliveries get
+  the same first-person treatment, and every mode (Championship, Match,
+  Challenge, 2P) plays in either view with identical physics.
 - **Your own skip name**: press PLAY and a centred ✏ ENTER YOUR NAME
   pop-up asks for it — type your own (max 10 letters) or tap a preset
   (EMBER / NIILO / AURORA / FROST), then START. Esc cancels back to the
@@ -121,7 +132,7 @@ accuracy %), venue, ends and lock state before you play a stone.
   the stone slides — then **release** to throw at the weight shown.
 - **Hold again while your stone travels — if it looks short — to sweep**
   it farther and straighter. The IF SWEPT ring shows the carry first.
-- Keys: `1`–`4` shot calls · `V` replay · `P` pause · `M` mute ·
+- Keys: `1`–`4` shot calls · `V` switch view · `P` pause · `M` mute ·
   `R` restart · `H` help · `Esc` main menu.
 
 ## Hand-in program
