@@ -1,4 +1,4 @@
-# Aurora House Curling — Championship Tour: 4 rival skips, 4 venues, aurora-storm ends, 6 trials
+# Aurora House Curling — Championship Tour: 4 rival skips, 4 venues, storm ends, your own skip name, live sweeping
 
 [![make.fun competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![make.fun rank](https://make.fun/badge/best-curling-game-20261228-2125/yajingchen2/aurora-house-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
@@ -54,7 +54,7 @@ accuracy %), venue, ends and lock state before you play a stone.
 ## Four modes
 
 - **Championship** — the 4-stage tour above.
-- **Match** — Ember vs **Sigrid Frost** (CLUB or PRO, 2, 4 or 6 ends,
+- **Match** — you vs **Sigrid Frost** (CLUB or PRO, 2, 4 or 6 ends,
   6 stones per side). A **coin toss** opens every match: the winner holds
   the hammer and throws last, so the other side throws first — a fair 50/50,
   never fixed. Scoring hands the hammer over; blank ends keep it.
@@ -82,8 +82,20 @@ accuracy %), venue, ends and lock state before you play a stone.
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and
   out-turn, and a weight meter with named zones guide every delivery.
-- Sweeping carries the stone farther and holds its line, kicking up ice
-  chips. Collisions land with weight: a light tap is a small kiss of sparks,
+- **Your own skip name**: type it on the menu (or tap EMBER / NIILO /
+  AURORA / FROST / YAJING); it is remembered locally and rides the big
+  scoreboard, the commentary ticker, end summaries and the trophy screen.
+  2P names both players.
+- **Both teams sweep, audibly**: hold while your stone runs and your two
+  sweepers scrub in fast out-of-phase strokes — polished shine band,
+  friction streaks, ice spray and a brush-friction sound that rises with
+  broom power. The AI's sweepers work their stone too, lower and to the
+  right in the stereo field, so you can hear whose brooms are down.
+- **Guided weight control**: an always-on step strip (aim → spin → hold
+  to charge → release → hold to sweep) lights up the current step, the
+  weight meter reads out percent, zone (GUARD/DRAW/RAISE/TAKEOUT) and the
+  predicted stop in metres, and a 10-second how-to card opens your first
+  match. Longer hold = the stone slides farther — stated on screen. Collisions land with weight: a light tap is a small kiss of sparks,
   a firm takeout throws an expanding **shockwave ring**, a contact flash, a
   spray of ice chips, both stones flashing and popping, a short camera
   shudder and a layered granite clack — all scaled by impact speed. Scored
@@ -100,10 +112,12 @@ Serve the `game/` directory with any static file server, or open
 `game/index.html` in desktop Chrome. The game needs no build step, no assets
 and makes no network requests; all sound is synthesised with WebAudio.
 
+- Type your skip name on the menu, or tap a preset name.
 - Move the mouse to aim the broom; the preview line bends through the ribbons.
 - Press `A` / `D` (or the TURN buttons) to choose in-turn or out-turn.
-- Hold and release (mouse or `SPACE`) to set throwing weight.
-- Hold while your stone travels to sweep.
+- **Hold** mouse or `SPACE` to charge — the longer you hold, the farther
+  the stone slides — then **release** to throw at the weight shown.
+- **Hold again while your stone travels to sweep** it farther and straighter.
 - Keys: `1`–`4` shot calls · `V` replay · `P` pause · `M` mute ·
   `R` restart · `H` help · `Esc` main menu.
 

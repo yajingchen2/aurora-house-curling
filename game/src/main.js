@@ -9,7 +9,7 @@
 // A coin toss decides the hammer at match start (the hammer throws last,
 // and the challenge layout — fresh ice, never the same sheet twice.
 import {
-  DIFFICULTIES, HACK, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
+  DIFFICULTIES, HACK, HOG_LINE_X, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
 } from './config.js';
 import { makeStone, predictPath, speedOf, stepStones } from './physics.js';
@@ -33,16 +33,29 @@ const seed = Number(seedParam || 7);
 const freshSeed = () => (Math.floor(Math.random() * 4294967296) >>> 0) || 1;
 // ---- career record, kept locally; every access is failure-tolerant --------
 const CAREER_KEY = 'aurora-house-career-v1';
+export const PRESET_NAMES = ['EMBER', 'NIILO', 'AURORA', 'FROST', 'YAJING'];
+const cleanName = (raw, fallback) => {
+  const name = String(raw || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim().slice(0, 10);
+  return name || fallback;
+};
 function loadCareer() {
   const blank = {
     matches: 0, wins: 0, losses: 0, draws: 0, stars: {}, takeouts: 0,
     tour: { unlocked: 1, beaten: [], trophies: 0, champion: false },
+    names: { p1: 'EMBER', p2: 'GLACIER' }, seenGuide: false,
   };
   try {
     const raw = window.localStorage.getItem(CAREER_KEY);
     if (!raw) return blank;
     const parsed = JSON.parse(raw);
-    return { ...blank, ...parsed, tour: { ...blank.tour, ...(parsed.tour || {}) } };
+    return {
+      ...blank, ...parsed,
+      tour: { ...blank.tour, ...(parsed.tour || {}) },
+      names: {
+        p1: cleanName(parsed.names?.p1, 'EMBER'),
+        p2: cleanName(parsed.names?.p2, 'GLACIER'),
+      },
+    };
   } catch {
     return blank;
   }
@@ -72,6 +85,9 @@ class Game {
     this.paused = false;
     this.showHelp = false;
     this.hoverId = null;
+    this.editingName = null;   // 'p1' | 'p2' while typing a skip name
+    this.touchMode = false;    // hint wording switches after first touch
+    this.guide = null;         // first-match how-to overlay { until }
     this.mouse = { x: HOUSE.x, y: HOUSE.y, down: false };
     this.spaceDown = false;
     this.camera = { scale: 1, x: 548, y: SHEET.centerY };
@@ -92,16 +108,43 @@ class Game {
   rivalLines() {
     return this.mode === 'tour' ? this.skip.lines : RIVAL.lines;
   }
-  teamNames() {
-    if (this.mode === '2p') return ['EMBER · P1', 'GLACIER · P2'];
-    if (this.mode === 'tour') return [TEAMS[0].name, this.skip.short];
-    return [TEAMS[0].name, TEAMS[1].name];
+  playerName(team) {
+    return team === 0 ? this.career.names.p1 : this.career.names.p2;
   }
-  // Title-case name for banners: "Ember", or "Ember · P1" in 2P.
+  setPlayerName(which, raw) {
+    const fallback = which === 'p1' ? 'EMBER' : 'GLACIER';
+    this.career.names[which] = cleanName(raw, fallback);
+    saveCareer(this.career);
+  }
+  teamNames() {
+    if (this.mode === '2p') return [`${this.career.names.p1} · P1`, `${this.career.names.p2} · P2`];
+    if (this.mode === 'tour') return [this.career.names.p1, this.skip.short];
+    return [this.career.names.p1, TEAMS[1].name];
+  }
+  // Title-case name for banners and the ticker: the player's chosen name.
   displayName(team) {
-    if (this.mode === '2p') return ['Ember · P1', 'Glacier · P2'][team];
-    if (this.mode === 'tour' && team === 1) return this.skip.short[0] + this.skip.short.slice(1).toLowerCase();
-    return ['Ember', 'Glacier'][team];
+    const title = (n) => n[0] + n.slice(1).toLowerCase();
+    if (this.mode === '2p') return `${title(this.playerName(team))} · P${team + 1}`;
+    if (team === 1) {
+      return this.mode === 'tour' ? title(this.skip.short) : 'Glacier';
+    }
+    return title(this.career.names.p1);
+  }
+  // Rival lines were written for "Ember"; speak the chosen name instead.
+  rivalLineText() {
+    if (!this.rivalLine) return '';
+    return this.rivalLine.replace(/Ember/g, this.displayName(0));
+  }
+  maybeShowGuide() {
+    if (!this.career.seenGuide && !shotScene) {
+      this.guide = { until: this.time + 9 };
+    }
+  }
+  dismissGuide() {
+    if (!this.guide) return;
+    this.guide = null;
+    this.career.seenGuide = true;
+    saveCareer(this.career);
   }
   // Re-seed before every fresh start so a restart is never a replay of the
   // same sheet: new ice, new ribbons, new coin toss, new AI choices.
@@ -249,11 +292,12 @@ class Game {
     // One Aurora Storm end per match, never the first: forecast on the
     // ticker from the coin toss so both skips can plan around it.
     this.stormEnd = this.endsTotal >= 2 ? 2 + Math.floor(this.rng() * (this.endsTotal - 1)) : 0;
-    this.pushTicker(this.mode === 'tour' ? `🏆 Championship Tour — Ember vs ${this.skip.name} (${this.skip.title}) at ${this.venue.name}`
+    this.pushTicker(this.mode === 'tour' ? `🏆 Championship Tour — ${this.displayName(0)} vs ${this.skip.name} (${this.skip.title}) at ${this.venue.name}`
       : '🎙 Aurora House Curling — coin toss for the hammer');
     if (this.stormEnd) {
       this.pushTicker(`⚡ Aurora storm forecast: end ${this.stormEnd} — ribbons widen, friction ×${STORM.friction}, curl ×${STORM.curl}`);
     }
+    this.maybeShowGuide();
     this.startEnd();
   }
   startEnd() {
@@ -314,6 +358,7 @@ class Game {
     this.setIce(layout.condition, layout.ribbons);
     this.turnTeam = 0;
     this.aim.call = def.call;
+    this.maybeShowGuide();
     this.beginAim();
     this.showBanner(def.name.toUpperCase(), def.goal, 0);
     this.banner.life = 3.2;
@@ -386,13 +431,13 @@ class Game {
     this.stones.push(stone);
     this.thrown[team]++;
     if (this.mode === 'challenge' && team === 0) this.challenge.mine.push(stone);
-    this.sliding = { stone, team, sweeping: false, trailClock: 0, aiSweepClock: 0, chipClock: 0 };
+    this.sliding = { stone, team, sweeping: false, sweepPower: 0, scratchClock: 0, trailClock: 0, aiSweepClock: 0, chipClock: 0 };
     this.phase = 'sliding';
     this.settleTimer = 0;
     this.recording = { team, clock: 0, frames: [this.snapshot(0, false)] };
     this.instruction = this.isHuman(team)
-      ? 'Hold mouse or SPACE to sweep — carry it farther, hold the line.'
-      : `${this.displayName(team)} stone running…`;
+      ? '🧹 HOLD mouse / SPACE / finger NOW to SWEEP — brooms down = farther + straighter!'
+      : `🧹 ${this.displayName(team)} stone running — watch their sweepers work…`;
     audio.ensure();
     audio.release();
   }
@@ -486,7 +531,7 @@ class Game {
       : counting.count >= 3
         ? 'A big end — the house was read beautifully.'
         : counting.team === 0
-          ? 'Ember takes the end. The crowd approves.'
+          ? `${this.displayName(0)} takes the end. The crowd approves.`
           : `${this.displayName(1)} edges it. Answer back next end.`;
     this.endResult = { end: this.end, team: counting.team, count: counting.count, note };
     const stole = counting.team !== -1 && counting.team !== this.hammerAtEndStart;
@@ -510,7 +555,7 @@ class Game {
     }
     if (counting.team !== -1) this.celebrate(HOUSE.x, HOUSE.y, counting.team);
     audio.chime(counting.team === 0);
-    announce(`End ${this.end}: ${counting.team === -1 ? 'blank' : `${TEAMS[counting.team].name} scores ${counting.count}`}. Ember ${this.totals[0]}, Glacier ${this.totals[1]}.`);
+    announce(`End ${this.end}: ${counting.team === -1 ? 'blank' : `${this.teamNames()[counting.team]} scores ${counting.count}`}. ${this.teamNames()[0]} ${this.totals[0]}, ${this.teamNames()[1]} ${this.totals[1]}.`);
   }
   advanceFromSummary() {
     if (this.end >= this.endsTotal) {
@@ -672,6 +717,7 @@ class Game {
   update(dt) {
     if (this.paused || this.showHelp) return;
     this.time += dt;
+    if (this.guide && this.time > this.guide.until) this.dismissGuide();
     if (this.banner) {
       this.banner.life -= dt;
       if (this.banner.life <= 0) this.banner = null;
@@ -742,13 +788,30 @@ class Game {
       } else {
         this.sliding.aiSweepClock -= dt;
         if (this.sliding.aiSweepClock <= 0) {
-          this.sliding.aiSweepClock = 0.45;
+          this.sliding.aiSweepClock = 0.3;
           const skill = this.rivalDifficulty().aiSweepSkill;
           const predicted = predictPath(this.stones.filter((s) => s !== stone),
             stone.x, stone.y, Math.atan2(stone.vy, stone.vx), speedOf(stone), stone.spin,
             false, this.ice.env);
           const short = predicted.stop.x < this.aiPlan.broom.x - 26 && stone.x < HOUSE.x;
-          this.sliding.sweeping = short && this.rng() < skill + 0.25;
+          const wide = Math.abs(predicted.stop.y - this.aiPlan.broom.y) > 64 && stone.x < HOUSE.x - 60;
+          // Real sweepers are down early and stay down: latch on once the
+          // call is made, and skilled skips call it on most deliveries.
+          const keepGoing = this.sliding.sweeping && stone.x < HOUSE.x - 30;
+          const callIt = (short || wide) && this.rng() < skill + 0.35;
+          const earlyCall = stone.x < HOG_LINE_X && this.rng() < skill * 0.55;
+          this.sliding.sweeping = keepGoing || callIt || earlyCall;
+        }
+      }
+      // Broom power ramps while sweeping: animation, sound and ice spray
+      // all read it, for the player's sweepers and the AI's alike.
+      const sp = this.sliding;
+      sp.sweepPower = clamp((sp.sweepPower || 0) + (sp.sweeping ? dt * 2.6 : -dt * 3.2), 0, 1);
+      if (sp.sweeping && speedOf(stone) > 30) {
+        sp.scratchClock -= dt;
+        if (sp.scratchClock <= 0) {
+          sp.scratchClock = 0.085;
+          audio.sweepScratch(team, sp.sweepPower);
         }
       }
       const events = stepStones(this.stones, dt, this.sliding.sweeping, stone, this.ice.env);
@@ -780,18 +843,22 @@ class Game {
       if (this.sliding.sweeping && speedOf(stone) > 30) {
         this.sliding.chipClock -= dt;
         if (this.sliding.chipClock <= 0) {
-          this.sliding.chipClock = 0.03;
+          this.sliding.chipClock = 0.022;
           const angle = Math.atan2(stone.vy, stone.vx);
+          const power = this.sliding.sweepPower || 0;
           for (const side of [-1, 1]) {
-            this.particles.push({
-              x: stone.x + Math.cos(angle) * 34 - Math.sin(angle) * side * 14,
-              y: stone.y + Math.sin(angle) * 34 + Math.cos(angle) * side * 14,
-              vx: -Math.cos(angle) * 40 + (this.rng() - 0.5) * 90,
-              vy: -Math.sin(angle) * 40 + (this.rng() - 0.5) * 90,
-              life: 0.45 + this.rng() * 0.4, maxLife: 0.85,
-              colour: '#eaf7ff', size: 1.4 + this.rng() * 2, gravity: 60,
-            });
+            for (let k = 0; k < 2; k++) {
+              this.particles.push({
+                x: stone.x + Math.cos(angle) * 36 - Math.sin(angle) * (side * 13 + (this.rng() - 0.5) * 16),
+                y: stone.y + Math.sin(angle) * 36 + Math.cos(angle) * (side * 13 + (this.rng() - 0.5) * 16),
+                vx: -Math.cos(angle) * 30 - Math.sin(angle) * side * (50 + power * 90) + (this.rng() - 0.5) * 70,
+                vy: -Math.sin(angle) * 30 + Math.cos(angle) * side * (50 + power * 90) + (this.rng() - 0.5) * 70,
+                life: 0.4 + this.rng() * 0.45, maxLife: 0.85,
+                colour: k ? '#ffffff' : '#cfeeff', size: 1.6 + this.rng() * 2.6, gravity: 60,
+              });
+            }
           }
+          if (this.particles.length > 420) this.particles.splice(0, this.particles.length - 420);
         }
       }
       if (this.recording) {
@@ -801,7 +868,7 @@ class Game {
           frames.push(this.snapshot(this.recording.clock, this.sliding.sweeping));
         }
       }
-      audio.slide(speedOf(stone), this.sliding.sweeping);
+      audio.slide(speedOf(stone), this.sliding.sweeping, team, this.sliding.sweepPower || 0);
       const anyMoving = this.stones.some((s) => !s.removed && s.moving);
       if (!anyMoving) {
         this.settleTimer += dt;
@@ -831,7 +898,7 @@ class Game {
     if (this.phase === 'title') {
       const cards = [
         { id: 'mode-tour', mode: 'tour', title: 'CHAMPIONSHIP', sub: '4 rival skips · 4 venues', detail: 'Beat each skip to unlock the next venue and the Crown trophy' },
-        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: 'Ember vs Sigrid Frost', detail: 'Coin-toss hammer · storm end · fresh ice every restart' },
+        { id: 'mode-match', mode: 'match', title: 'MATCH', sub: `${this.displayName(0)} vs Sigrid Frost`, detail: 'Coin-toss hammer · storm end · fresh ice every restart' },
         { id: 'mode-challenge', mode: 'challenge', title: 'CHALLENGE', sub: '6 shot puzzles · 18 stars', detail: 'Draw, freeze, double takeout, steal — fresh layout on every retry' },
         { id: 'mode-2p', mode: '2p', title: '2P LOCAL', sub: 'Two players, one sheet', detail: 'Hot-seat duel · coin-toss hammer · full scoring rules' },
       ];
@@ -882,7 +949,21 @@ class Game {
           : this.menuMode === 'tour' ? 'OPEN TOUR MAP' : 'PLAY',
         x: 880, y: 566, w: 330, h: 62, fontSize: 21, active: true,
       });
-      list.push({ id: 'help', group: 'title', label: 'HOW TO PLAY', x: 70, y: 566, w: 200, h: 62, fontSize: 15 });
+      list.push({ id: 'help', group: 'title', label: 'HOW TO PLAY', x: 70, y: 566, w: 150, h: 62, fontSize: 14 });
+      // Skip-name editor: click the field and type, or tap a preset.
+      if (this.menuMode === '2p') {
+        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 318, y: 564, w: 168, h: 30, fontSize: 16, active: this.editingName === 'p1' });
+        list.push({ id: 'name-p2', group: 'name', label: this.career.names.p2, x: 592, y: 564, w: 168, h: 30, fontSize: 16, active: this.editingName === 'p2' });
+      } else {
+        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 318, y: 564, w: 220, h: 30, fontSize: 17, active: this.editingName === 'p1' });
+      }
+      PRESET_NAMES.forEach((name, i) => {
+        list.push({
+          id: `preset-${name}`, group: 'preset', label: name,
+          x: 248 + i * 100, y: 600, w: 92, h: 26, fontSize: 12.5,
+          active: this.career.names[this.editingName || 'p1'] === name,
+        });
+      });
       if (this.showHelp) {
         list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
       }
@@ -941,6 +1022,9 @@ class Game {
       }
       list.push({ id: 'summary-menu', group: 'summary', label: 'MAIN MENU', x: 798, y: 520, w: 150, h: 48, fontSize: 15 });
     }
+    if (this.guide) {
+      list.push({ id: 'guide-close', group: 'guide', label: 'GOT IT — PLAY!', x: 540, y: 566, w: 200, h: 50, fontSize: 16, active: true });
+    }
     if (this.showHelp) {
       list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
     }
@@ -948,6 +1032,22 @@ class Game {
   }
   pressButton(id) {
     audio.ensure();
+    if (id === 'guide-close') { this.dismissGuide(); return; }
+    if (id === 'name-p1' || id === 'name-p2') {
+      const which = id.slice(5);
+      this.editingName = which;
+      if (this.touchMode && typeof window.prompt === 'function') {
+        const typed = window.prompt(`Skip name for ${which.toUpperCase()} (max 10 letters)`, this.career.names[which]);
+        if (typed !== null) this.setPlayerName(which, typed);
+        this.editingName = null;
+      }
+      return;
+    }
+    if (id.startsWith('preset-')) {
+      this.setPlayerName(this.editingName || 'p1', id.slice(7));
+      return;
+    }
+    if (this.phase === 'title' && id !== 'play') this.editingName = this.editingName; // keep editing across mode picks
     if (id.startsWith('call-')) {
       this.aim.call = id.slice(5);
       const call = WEIGHT_CALLS.find((c) => c.id === this.aim.call);
@@ -972,7 +1072,12 @@ class Game {
     else if (id === 'replay') {
       if (this.phase === 'replay') this.endReplay();
       else this.startReplay();
-    } else if (id === 'play') this.startSelected();
+    } else if (id === 'play') {
+      this.setPlayerName('p1', this.career.names.p1);
+      this.setPlayerName('p2', this.career.names.p2);
+      this.editingName = null;
+      this.startSelected();
+    }
     else if (id.startsWith('mode-')) this.menuMode = id.slice(5);
     else if (id === 'challenge-retry') this.startChallenge(this.challenge.def.id);
     else if (id === 'challenge-next') {
@@ -1029,6 +1134,12 @@ class Game {
       ticker: this.ticker,
       tickerBorn: this.tickerBorn,
       coverOverlay: this.coverOverlay,
+      names: this.career.names,
+      editingName: this.editingName,
+      presetNames: PRESET_NAMES,
+      touchMode: this.touchMode,
+      guide: this.guide,
+      rivalLineText: this.rivalLineText(),
       paused: this.paused,
       showHelp: this.showHelp,
       hoverId: this.hoverId,
@@ -1055,6 +1166,8 @@ class Game {
       stars: { 'draw-button': 3, 'takeout-shot': 2, 'guard-house': 3, 'double-takeout': 1, 'freeze': 2 },
       tour: { unlocked: 3, beaten: [0, 1], trophies: 0, champion: false },
     };
+    stagedCareer.names = { p1: 'YAJING', p2: 'GLACIER' };
+    stagedCareer.seenGuide = true;
     this.career = stagedCareer;
     const keenWithRibbons = () => this.setIce(ICE_CONDITIONS[0], [
       { kind: 'cold', x: 520, y: SHEET.centerY, w: 96, angle: 0.2 },
@@ -1151,16 +1264,26 @@ class Game {
       this.thrown = [5, 5];
       this.turnTeam = 0;
       this.phase = 'sliding';
-      this.sliding = { stone: runner, team: 0, sweeping: true };
+      this.sliding = { stone: runner, team: 0, sweeping: true, sweepPower: 1 };
       this.trails = [...trailBehind(runner, 15, true), ...trailBehind(runner, 9, false)];
       this.rivalLine = SKIPS[2].lines.start[0];
-      this.instruction = 'SWEEP! Ember carrying it past the guard — Yuna still lies shot.';
+      this.instruction = '🧹 SWEEP! Yajing carrying it past the guard — Yuna still lies shot.';
       setTicker([
-        '🏆 Championship Tour — Ember vs YUNA PARK (The Lantern Surgeon) at LANTERN VILLAGE ICE',
+        '🏆 Championship Tour — Yajing vs YUNA PARK (The Lantern Surgeon) at LANTERN VILLAGE ICE',
         '🥷 STEAL! Yuna scores 2 without the hammer — 4:3',
         '⚡ Aurora storm forecast: end 6 — ribbons widen, friction ×0.88, curl ×1.35',
         '🎯 Yuna lies shot, 36px from the button',
       ]);
+      for (let i = 0; i < 46; i++) {
+        const side = i % 2 ? 1 : -1;
+        this.particles.push({
+          x: runner.x + 36 + (this.rng() - 0.5) * 46,
+          y: runner.y - 8 + side * (10 + this.rng() * 30),
+          vx: -40 - this.rng() * 80, vy: side * (30 + this.rng() * 80),
+          life: 0.7, maxLife: 0.85, colour: i % 3 ? '#ffffff' : '#cfeeff',
+          size: 1.8 + this.rng() * 2.6, gravity: 60,
+        });
+      }
       this.coverOverlay = true;
       this.camera = { scale: 1, x: 548, y: SHEET.centerY };
       return;
@@ -1223,7 +1346,7 @@ class Game {
       setTicker([
         '⚡ AURORA STORM END 4 — 4 wide ribbons, sheet runs fast and curls hard',
         '🎯 Ingrid lies shot, 34px from the button',
-        '🔨 Ember holds the hammer — last stone can take the end',
+        '🔨 Yajing holds the hammer — last stone can take the end',
       ]);
       this.updatePrediction();
       return;
@@ -1262,8 +1385,8 @@ class Game {
       this.rivalLine = SKIPS[3].lines.lose;
       this.instruction = 'Match complete — Aurora Crown champion.';
       setTicker([
-        '💥 TAKEOUT by Ember — granite on granite at 212 pace',
-        '🏆 Ember wins 6:4 at AURORA CROWN COLOSSEUM — CHAMPION',
+        '💥 TAKEOUT by Yajing — granite on granite at 212 pace',
+        '🏆 Yajing wins 6:4 at AURORA CROWN COLOSSEUM — CHAMPION',
       ]);
       this.camera = { scale: 1.03, x: 760, y: SHEET.centerY };
       this.celebrate(HOUSE.x, HOUSE.y, 0);
@@ -1307,8 +1430,8 @@ class Game {
       this.stones[0].flash = 0.7; this.stones[0].pop = 0.75; this.stones[0].popAge = 0.05;
       this.shakeAmp = 3.5;
       this.banner = { title: 'TAKEOUT!', sub: 'Granite on granite — that stone is gone.', team: 0, life: 2 };
-      this.instruction = 'Ember stone running…';
-      setTicker(['💥 TAKEOUT by Ember — granite on granite at 248 pace']);
+      this.instruction = 'Yajing stone running…';
+      setTicker(['💥 TAKEOUT by Yajing — granite on granite at 248 pace']);
       this.camera = { scale: 1.045, x: 820, y: 420 };
     } else {
       this.phase = 'title';
@@ -1351,6 +1474,7 @@ function announce(text) {
 }
 const game = new Game();
 window.__curling = game;
+window.__curlingAudio = audio;
 function toLogical(event) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -1378,6 +1502,12 @@ canvas.addEventListener('pointermove', (event) => {
 });
 canvas.addEventListener('pointerdown', (event) => {
   audio.ensure();
+  if (event.pointerType === 'touch') game.touchMode = true;
+  if (game.guide) {
+    const gp = toLogical(event);
+    const gb = buttonAt(gp.x, gp.y);
+    if (!gb || gb.id !== 'guide-close') { game.dismissGuide(); game.mouse.down = false; return; }
+  }
   const p = toLogical(event);
   game.mouse.down = true;
   const b = buttonAt(p.x, p.y);
@@ -1386,6 +1516,7 @@ canvas.addEventListener('pointerdown', (event) => {
     game.mouse.down = false;
     return;
   }
+  if (game.phase === 'title') game.editingName = null;
   if (game.phase === 'replay') {
     game.endReplay();
     game.mouse.down = false;
@@ -1413,6 +1544,23 @@ window.addEventListener('pointerup', () => {
   }
 });
 window.addEventListener('keydown', (event) => {
+  // Typing a skip name swallows game keys (A/D/H/R…) until Enter/Esc.
+  if (game.phase === 'title' && game.editingName) {
+    const which = game.editingName;
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      game.editingName = null;
+    } else if (event.key === 'Backspace') {
+      event.preventDefault();
+      game.career.names[which] = game.career.names[which].slice(0, -1);
+      saveCareer(game.career);
+    } else if (/^[a-zA-Z0-9 -]$/.test(event.key) && game.career.names[which].length < 10) {
+      game.career.names[which] = (game.career.names[which] + event.key.toUpperCase()).slice(0, 10);
+      saveCareer(game.career);
+    }
+    if (!game.career.names[which]) game.career.names[which] = '';
+    return;
+  }
+  if (game.guide && event.key !== ' ') game.dismissGuide();
   const key = event.key.toLowerCase();
   if (key === ' ') {
     event.preventDefault();
