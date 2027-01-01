@@ -64,7 +64,7 @@ accuracy %), venue, ends and lock state before you play a stone.
   a retry is a new read, not a memorised throw:
   1. *Draw to the Button* — one stone, empty house, land on the pin.
   2. *Take Out the Shot Stone* — remove the shot stone; stay in for more stars.
-  3. *Guard the House* — park a guard in the gold zone in front of your stone.
+  3. *Guard the House* — park a guard in the orange zone in front of your stone.
   4. *Double Takeout* — remove both rival stones with one delivery.
   5. *Freeze to the Shot Stone* — stop touching her stone without moving it.
   6. *Steal the End* — rival counts 2 and holds the hammer; two stones to steal.

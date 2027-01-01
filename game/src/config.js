@@ -25,18 +25,18 @@ export const TEAMS = [
     id: 'ember',
     name: 'EMBER',
     short: 'EMB',
-    handle: '#e5484d',
+    handle: '#e83a3a',
     handleDark: '#9e2b30',
-    accent: '#ffb454',
+    accent: '#ffa04d',
     human: true,
   },
   {
     id: 'glacier',
     name: 'GLACIER',
     short: 'GLA',
-    handle: '#1f9db4',
-    handleDark: '#116b7c',
-    accent: '#7fe3f0',
+    handle: '#1e7fd9',
+    handleDark: '#0f4c8c',
+    accent: '#7fc4ff',
     human: false,
   },
 ];
@@ -106,12 +106,12 @@ export const RIBBON_KINDS = {
   cold: {
     id: 'cold', label: 'COLD RIBBON', friction: 0.70, curl: 1.45,
     note: 'polished by the cold — runs long, curls hard',
-    colours: ['rgba(64,224,178,', 'rgba(84,200,255,'],
+    colours: ['rgba(64,170,255,', 'rgba(84,200,255,'],
   },
   warm: {
     id: 'warm', label: 'WARM RIBBON', friction: 1.32, curl: 0.55,
     note: 'soft, grippy ice — stones check up and straighten',
-    colours: ['rgba(190,120,255,', 'rgba(255,120,190,'],
+    colours: ['rgba(255,138,42,', 'rgba(255,170,90,'],
   },
 };
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

@@ -48,7 +48,7 @@ export const CHALLENGES = [
     id: 'guard-house',
     name: 'Guard the House',
     goal: 'Park a guard in front of your shot stone.',
-    hint: 'Guard weight only. The gold zone is where the guard belongs.',
+    hint: 'Guard weight only. The orange zone is where the guard belongs.',
     shots: 1,
     call: 'guard',
     setup: [[0, -8, 6], [1, 68, -58]],

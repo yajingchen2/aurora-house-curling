@@ -11,9 +11,9 @@ import { countingStones } from './ai.js';
 import { SKIPS, STORM, VENUES } from './tour.js';
 import { distanceToButton } from './physics.js';
 const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
-const INK = '#eaf6fb';
-const DIM = '#9fc3d4';
-const GOLD = '#ffc440';
+const INK = '#eef7ff';
+const DIM = '#a8cdea';
+const ACCENT = '#ff8a2a';
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -32,32 +32,32 @@ export class Renderer {
     const g = c.getContext('2d');
     const rng = makeRng(20261230);
     const arena = g.createRadialGradient(560, 420, 120, 640, 420, 980);
-    arena.addColorStop(0, '#16324a');
-    arena.addColorStop(0.55, '#0d2236');
-    arena.addColorStop(1, '#061422');
+    arena.addColorStop(0, '#14406e');
+    arena.addColorStop(0.55, '#0c2650');
+    arena.addColorStop(1, '#081c3d');
     g.fillStyle = arena;
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     for (const fx of [180, 548, 916]) {
       const glow = g.createRadialGradient(fx, 120, 8, fx, 120, 300);
-      glow.addColorStop(0, 'rgba(190,230,255,0.20)');
-      glow.addColorStop(1, 'rgba(190,230,255,0)');
+      glow.addColorStop(0, 'rgba(190,225,255,0.20)');
+      glow.addColorStop(1, 'rgba(190,225,255,0)');
       g.fillStyle = glow;
       g.fillRect(fx - 300, 0, 600, 420);
     }
     roundRect(g, SHEET.left - 14, SHEET.top - 14, SHEET.width + 28, SHEET.bottom - SHEET.top + 28, 18);
     const board = g.createLinearGradient(0, SHEET.top - 14, 0, SHEET.bottom + 14);
-    board.addColorStop(0, '#2b5570');
-    board.addColorStop(1, '#17334a');
+    board.addColorStop(0, '#1450a0');
+    board.addColorStop(1, '#123763');
     g.fillStyle = board;
     g.fill();
-    g.strokeStyle = 'rgba(160,220,245,0.4)';
+    g.strokeStyle = 'rgba(160,212,250,0.4)';
     g.lineWidth = 2;
     g.stroke();
     const iceGrad = g.createLinearGradient(SHEET.left, 0, SHEET.right, 0);
-    iceGrad.addColorStop(0, '#d4e9f2');
-    iceGrad.addColorStop(0.4, '#f2f9fb');
-    iceGrad.addColorStop(0.75, '#e6f2f7');
-    iceGrad.addColorStop(1, '#cfe4ef');
+    iceGrad.addColorStop(0, '#d6ebff');
+    iceGrad.addColorStop(0.4, '#f4faff');
+    iceGrad.addColorStop(0.75, '#eaf6ff');
+    iceGrad.addColorStop(1, '#c9e4fa');
     g.fillStyle = iceGrad;
     g.fillRect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
     for (let i = 0; i < 46; i++) {
@@ -92,7 +92,7 @@ export class Renderer {
       g.fill();
     }
     g.restore();
-    const ringColours = ['#2e6fb7', '#f4fafc', '#d64550', '#f7fbfd'];
+    const ringColours = ['#1450a0', '#f6fbff', '#e23b3b', '#f8fcff'];
     HOUSE.rings.forEach((r, i) => {
       g.beginPath();
       g.arc(HOUSE.x, HOUSE.y, r, 0, Math.PI * 2);
@@ -101,16 +101,16 @@ export class Renderer {
     });
     g.beginPath();
     g.arc(HOUSE.x, HOUSE.y, 7, 0, Math.PI * 2);
-    g.fillStyle = '#17334a';
+    g.fillStyle = '#123763';
     g.fill();
-    g.strokeStyle = 'rgba(23,51,74,0.55)';
+    g.strokeStyle = 'rgba(14,42,82,0.55)';
     g.lineWidth = 2;
     line(g, SHEET.left, CENTER_LINE_Y, SHEET.right, CENTER_LINE_Y);
     line(g, TEE_LINE_X, SHEET.top, TEE_LINE_X, SHEET.bottom);
-    g.strokeStyle = 'rgba(214,69,80,0.75)';
+    g.strokeStyle = 'rgba(226,59,59,0.75)';
     g.lineWidth = 5;
     line(g, HOG_LINE_X, SHEET.top, HOG_LINE_X, SHEET.bottom);
-    g.strokeStyle = 'rgba(23,51,74,0.7)';
+    g.strokeStyle = 'rgba(14,42,82,0.7)';
     g.lineWidth = 3;
     line(g, BACK_LINE_X, SHEET.top, BACK_LINE_X, SHEET.bottom);
     line(g, HACK.x, SHEET.top + 26, HACK.x, SHEET.bottom - 26);
@@ -122,15 +122,15 @@ export class Renderer {
       g.lineWidth = 1;
       g.stroke();
     }
-    label(g, 'HOG LINE', HOG_LINE_X, SHEET.top + 18, 'rgba(160,40,52,0.8)', 11, 'center');
-    label(g, 'BACK LINE', BACK_LINE_X - 8, SHEET.top + 18, 'rgba(23,51,74,0.65)', 11, 'right');
-    g.strokeStyle = 'rgba(46,111,183,0.16)';
+    label(g, 'HOG LINE', HOG_LINE_X, SHEET.top + 18, 'rgba(168,38,44,0.8)', 11, 'center');
+    label(g, 'BACK LINE', BACK_LINE_X - 8, SHEET.top + 18, 'rgba(14,42,82,0.65)', 11, 'right');
+    g.strokeStyle = 'rgba(20,80,160,0.16)';
     g.lineWidth = 2;
     line(g, HACK.x, CENTER_LINE_Y - 120, HOUSE.x - 60, CENTER_LINE_Y - 120);
     line(g, HACK.x, CENTER_LINE_Y + 120, HOUSE.x - 60, CENTER_LINE_Y + 120);
     g.save();
     g.translate(352, CENTER_LINE_Y);
-    for (const [r, colour] of [[86, 'rgba(46,111,183,0.14)'], [62, 'rgba(214,69,80,0.12)'], [38, 'rgba(31,157,180,0.16)']]) {
+    for (const [r, colour] of [[86, 'rgba(20,80,160,0.14)'], [62, 'rgba(226,59,59,0.12)'], [38, 'rgba(30,127,217,0.16)']]) {
       g.beginPath();
       g.arc(0, 0, r, 0, Math.PI * 2);
       g.strokeStyle = colour;
@@ -142,18 +142,18 @@ export class Renderer {
       const y = -6 + Math.sin(x / 22) * 13;
       x === -64 ? g.moveTo(x, y) : g.lineTo(x, y);
     }
-    g.strokeStyle = 'rgba(46,180,150,0.45)';
+    g.strokeStyle = 'rgba(46,140,230,0.45)';
     g.lineWidth = 5;
     g.lineCap = 'round';
     g.stroke();
-    label(g, 'AURORA HOUSE', 0, 30, 'rgba(23,70,105,0.42)', 17, 'center', 800);
-    label(g, 'EST. ON THE NORTHERN ICE', 0, 50, 'rgba(23,70,105,0.34)', 9.5, 'center', 700);
+    label(g, 'AURORA HOUSE', 0, 30, 'rgba(22,74,128,0.42)', 17, 'center', 800);
+    label(g, 'EST. ON THE NORTHERN ICE', 0, 50, 'rgba(22,74,128,0.34)', 9.5, 'center', 700);
     g.restore();
-    label(g, 'EMBER  ·  GLACIER  ·  AURORA HOUSE CURLING CLUB', 548, SHEET.bottom - 16, 'rgba(23,70,105,0.30)', 12, 'center', 700);
+    label(g, 'EMBER  ·  GLACIER  ·  AURORA HOUSE CURLING CLUB', 548, SHEET.bottom - 16, 'rgba(22,74,128,0.30)', 12, 'center', 700);
     for (let i = 0; i < 5200; i++) {
       const x = SHEET.left + rng() * SHEET.width;
       const y = SHEET.top + rng() * (SHEET.bottom - SHEET.top);
-      g.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.20)' : 'rgba(120,170,200,0.13)';
+      g.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.20)' : 'rgba(120,180,225,0.13)';
       g.beginPath();
       g.arc(x, y, 0.8 + rng() * 1.7, 0, Math.PI * 2);
       g.fill();
@@ -173,14 +173,14 @@ export class Renderer {
     g.rect(SHEET.left - 14, SHEET.top - 14, SHEET.width + 28, 14);
     g.clip();
     ads.forEach((ad, i) => {
-      label(g, ad, SHEET.left + 130 + i * 262, SHEET.top - 3.5, 'rgba(210,238,250,0.8)', 10.5, 'center', 700);
+      label(g, ad, SHEET.left + 130 + i * 262, SHEET.top - 3.5, 'rgba(216,239,255,0.8)', 10.5, 'center', 700);
     });
     g.restore();
     const shade = g.createLinearGradient(0, SHEET.top, 0, SHEET.bottom);
-    shade.addColorStop(0, 'rgba(10,40,64,0.14)');
-    shade.addColorStop(0.12, 'rgba(10,40,64,0)');
-    shade.addColorStop(0.88, 'rgba(10,40,64,0)');
-    shade.addColorStop(1, 'rgba(10,40,64,0.16)');
+    shade.addColorStop(0, 'rgba(10,32,68,0.14)');
+    shade.addColorStop(0.12, 'rgba(10,32,68,0)');
+    shade.addColorStop(0.88, 'rgba(10,32,68,0)');
+    shade.addColorStop(1, 'rgba(10,32,68,0.16)');
     g.fillStyle = shade;
     g.fillRect(SHEET.left, SHEET.top, SHEET.width, SHEET.bottom - SHEET.top);
     return c;
@@ -272,7 +272,7 @@ export class Renderer {
         const y = 18 + i * 20 + Math.sin(x / 210 + t * 0.35 + i * 1.7) * 13;
         x === -40 ? g.moveTo(x, y) : g.lineTo(x, y);
       }
-      g.strokeStyle = ['rgba(64,224,178,0.16)', 'rgba(84,160,255,0.13)', 'rgba(190,120,255,0.10)'][i];
+      g.strokeStyle = ['rgba(64,170,255,0.16)', 'rgba(84,160,255,0.13)', 'rgba(255,138,42,0.10)'][i];
       g.lineWidth = 15 - i * 3;
       g.lineCap = 'round';
       g.stroke();
@@ -283,7 +283,7 @@ export class Renderer {
     for (let i = 0; i < 2; i++) {
       const x = ((t * 26 + i * 520) % 1500) - 260;
       const grad = g.createLinearGradient(x, 0, x + 240, 0);
-      const colour = i ? '190,120,255' : '64,224,178';
+      const colour = i ? '255,138,42' : '64,170,255';
       grad.addColorStop(0, `rgba(${colour},0)`);
       grad.addColorStop(0.5, `rgba(${colour},0.055)`);
       grad.addColorStop(1, `rgba(${colour},0)`);
@@ -341,12 +341,12 @@ export class Renderer {
       g.translate(labelX, labelY);
       g.rotate(ribbon.angle);
       roundRect(g, -62, -13, 124, 22, 11);
-      g.fillStyle = 'rgba(8,30,48,0.72)';
+      g.fillStyle = 'rgba(10,32,68,0.72)';
       g.fill();
       g.strokeStyle = `${kind.colours[0]}0.8)`;
       g.lineWidth = 1.2;
       g.stroke();
-      label(g, kind.label, 0, 3, '#eafff6', 10.5, 'center', 800);
+      label(g, kind.label, 0, 3, '#eaf6ff', 10.5, 'center', 800);
       g.restore();
     });
     g.restore();
@@ -355,13 +355,13 @@ export class Renderer {
     g.save();
     g.setLineDash([8, 7]);
     roundRect(g, zone.x - zone.w / 2, zone.y - zone.h / 2, zone.w, zone.h, 12);
-    g.fillStyle = 'rgba(255,196,64,0.13)';
+    g.fillStyle = 'rgba(255,138,42,0.13)';
     g.fill();
-    g.strokeStyle = 'rgba(255,196,64,0.9)';
+    g.strokeStyle = 'rgba(255,138,42,0.9)';
     g.lineWidth = 2.4;
     g.stroke();
     g.setLineDash([]);
-    label(g, 'GUARD ZONE', zone.x, zone.y - zone.h / 2 - 10, '#8a5a00', 12, 'center', 800);
+    label(g, 'GUARD ZONE', zone.x, zone.y - zone.h / 2 - 10, '#5c2e00', 12, 'center', 800);
     g.restore();
   }
   drawTrails(g, state) {
@@ -370,7 +370,7 @@ export class Renderer {
       g.save();
       g.translate(t.x, t.y);
       g.rotate(t.angle);
-      g.fillStyle = t.brushed ? `rgba(255,255,255,${a})` : `rgba(150,195,220,${a})`;
+      g.fillStyle = t.brushed ? `rgba(255,255,255,${a})` : `rgba(150,200,235,${a})`;
       g.beginPath();
       g.ellipse(0, 0, t.brushed ? 42 : 16, t.brushed ? 20 : 9, 0, 0, Math.PI * 2);
       g.fill();
@@ -396,8 +396,8 @@ export class Renderer {
       g.lineCap = 'round';
       g.lineJoin = 'round';
       for (const [width, style] of [
-        [11, 'rgba(64,224,178,0.20)'],
-        [5.5, 'rgba(64,224,178,0.38)'],
+        [11, 'rgba(64,170,255,0.20)'],
+        [5.5, 'rgba(64,170,255,0.38)'],
       ]) {
         g.strokeStyle = style;
         g.lineWidth = width;
@@ -406,7 +406,7 @@ export class Renderer {
         g.stroke();
       }
       g.setLineDash([2, 9]);
-      g.strokeStyle = 'rgba(16,70,104,0.75)';
+      g.strokeStyle = 'rgba(18,72,128,0.75)';
       g.lineWidth = 3;
       g.beginPath();
       predicted.points.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
@@ -416,28 +416,28 @@ export class Renderer {
       const pulse = Math.sin(state.time * 4.5) * 2.2;
       g.beginPath();
       g.arc(stop.x, stop.y, STONE_RADIUS + 3 + pulse, 0, Math.PI * 2);
-      g.strokeStyle = predicted.hit ? 'rgba(214,69,80,0.95)' : 'rgba(16,110,90,0.9)';
+      g.strokeStyle = predicted.hit ? 'rgba(226,59,59,0.95)' : 'rgba(20,80,160,0.9)';
       g.lineWidth = 2.8;
       g.stroke();
       g.beginPath();
       g.arc(stop.x, stop.y, 3.4, 0, Math.PI * 2);
-      g.fillStyle = predicted.hit ? '#d64550' : '#106e5a';
+      g.fillStyle = predicted.hit ? '#e23b3b' : '#1450a0';
       g.fill();
-      label(g, 'STOPS HERE', stop.x, stop.y - STONE_RADIUS - 12, '#0d5c4c', 11, 'center', 800);
+      label(g, 'STOPS HERE', stop.x, stop.y - STONE_RADIUS - 12, '#0f4c8c', 11, 'center', 800);
       const sweptStop = state.aim.predictedSwept && state.aim.predictedSwept.stop;
       if (sweptStop && Math.hypot(sweptStop.x - stop.x, sweptStop.y - stop.y) > 24) {
         g.beginPath();
         g.arc(sweptStop.x, sweptStop.y, STONE_RADIUS + 1, 0, Math.PI * 2);
         g.setLineDash([5, 5]);
-        g.strokeStyle = 'rgba(214,140,30,0.95)';
+        g.strokeStyle = 'rgba(240,125,26,0.95)';
         g.lineWidth = 2.4;
         g.stroke();
         g.setLineDash([]);
-        label(g, '🧹 IF SWEPT', sweptStop.x, sweptStop.y + STONE_RADIUS + 16, '#9a5b00', 11, 'center', 800);
+        label(g, '🧹 IF SWEPT', sweptStop.x, sweptStop.y + STONE_RADIUS + 16, '#6b3600', 11, 'center', 800);
       }
       if (predicted.hitPoint) {
         const hp = predicted.hitPoint;
-        g.strokeStyle = '#d64550';
+        g.strokeStyle = '#e23b3b';
         g.lineWidth = 3;
         g.lineCap = 'round';
         line(g, hp.x - 8, hp.y - 8, hp.x + 8, hp.y + 8);
@@ -465,7 +465,7 @@ export class Renderer {
     g.closePath();
     g.fillStyle = team.handle;
     g.fill();
-    label(g, spin >= 0 ? 'IN-TURN' : 'OUT-TURN', HACK.x, HACK.y + 54, '#33566e', 11, 'center', 700);
+    label(g, spin >= 0 ? 'IN-TURN' : 'OUT-TURN', HACK.x, HACK.y + 54, '#2a5d96', 11, 'center', 700);
     g.restore();
   }
   // The skip standing at the broom, calling the line.
@@ -489,7 +489,7 @@ export class Renderer {
     g.stroke();
     g.beginPath();
     g.arc(0, 0, 24 + Math.sin(time * 3) * 2, 0, Math.PI * 2);
-    g.strokeStyle = 'rgba(23,80,120,0.4)';
+    g.strokeStyle = 'rgba(24,84,144,0.4)';
     g.lineWidth = 2;
     g.stroke();
     g.restore();
@@ -501,14 +501,14 @@ export class Renderer {
     g.translate(-x, -y);
     g.beginPath();
     g.ellipse(x + 6, y + 18, 22, 7, 0, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(18,48,72,0.28)';
+    g.fillStyle = 'rgba(14,42,82,0.28)';
     g.fill();
-    g.strokeStyle = '#22384c';
+    g.strokeStyle = '#1a4070';
     g.lineWidth = 7;
     g.lineCap = 'round';
     line(g, x, y + 4, x + 14, y + 16);        // front leg bent
     line(g, x, y + 4, x - 22, y + 14);        // trailing leg
-    g.fillStyle = '#14242f';
+    g.fillStyle = '#10294d';
     g.beginPath(); g.ellipse(x + 17, y + 17, 7, 3.4, 0, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.ellipse(x - 25, y + 15, 7, 3.4, 0, 0, Math.PI * 2); g.fill();
     g.beginPath();
@@ -527,7 +527,7 @@ export class Renderer {
     line(g, x + 18, y - 4, x + 32, y + 2);
     g.beginPath();
     g.arc(x + 24, y - 14, 8, 0, Math.PI * 2);
-    g.fillStyle = '#f0c8a4';
+    g.fillStyle = '#f2c9a0';
     g.fill();
     g.beginPath();
     g.arc(x + 24, y - 16, 8, Math.PI * 0.95, Math.PI * 2.05);
@@ -544,14 +544,14 @@ export class Renderer {
     g.save();
     g.beginPath();
     g.ellipse(x + 2, y + 19, 16, 6, 0, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(18,48,72,0.28)';
+    g.fillStyle = 'rgba(14,42,82,0.28)';
     g.fill();
-    g.strokeStyle = '#22384c';
+    g.strokeStyle = '#1a4070';
     g.lineWidth = 6.5;
     g.lineCap = 'round';
     line(g, x, y + 2, x - stride, y + 17);
     line(g, x, y + 2, x + stride + 1, y + 15);
-    g.fillStyle = '#14242f';
+    g.fillStyle = '#10294d';
     g.beginPath(); g.ellipse(x - stride - 2, y + 18, 6.5, 3.2, 0, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.ellipse(x + stride + 4, y + 16, 6.5, 3.2, 0, 0, Math.PI * 2); g.fill();
     g.beginPath();
@@ -574,7 +574,7 @@ export class Renderer {
     line(g, x + lean + 1, y - 16, x + 1, y + 4);
     g.beginPath();
     g.arc(x + lean + 2, y - 25, 7.8, 0, Math.PI * 2);
-    g.fillStyle = '#f0c8a4';
+    g.fillStyle = '#f2c9a0';
     g.fill();
     g.beginPath();
     g.arc(x + lean - 4, y - 21, 3.6, 0, Math.PI * 2);
@@ -593,7 +593,7 @@ export class Renderer {
       line(g, x + lean + 4, y - 13, pose.armTo.x, pose.armTo.y);
       g.beginPath();
       g.arc(pose.armTo.x, pose.armTo.y, 3.4, 0, Math.PI * 2);
-      g.fillStyle = '#f0c8a4';
+      g.fillStyle = '#f2c9a0';
       g.fill();
     }
     g.restore();
@@ -611,12 +611,12 @@ export class Renderer {
     }
     g.beginPath();
     g.ellipse(4, 7, STONE_RADIUS * 1.08, STONE_RADIUS * 0.85, 0, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(18,48,72,0.34)';
+    g.fillStyle = 'rgba(14,42,82,0.34)';
     g.fill();
     if (stone.challengeTarget) {
       g.beginPath();
       g.arc(0, 0, STONE_RADIUS + 7 + Math.sin(state.time * 4) * 1.6, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(214,69,80,0.9)';
+      g.strokeStyle = 'rgba(226,59,59,0.9)';
       g.setLineDash([6, 5]);
       g.lineWidth = 2.6;
       g.stroke();
@@ -624,7 +624,7 @@ export class Renderer {
     } else if (isShot && state.phase !== 'title') {
       g.beginPath();
       g.arc(0, 0, STONE_RADIUS + 6 + Math.sin(state.time * 4) * 1.6, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(255,196,64,0.95)';
+      g.strokeStyle = 'rgba(255,138,42,0.95)';
       g.lineWidth = 2.6;
       g.stroke();
     }
@@ -644,7 +644,7 @@ export class Renderer {
     for (let i = 0; i < 42; i++) {
       const a = rng() * Math.PI * 2;
       const r = Math.sqrt(rng()) * (STONE_RADIUS - 2);
-      g.fillStyle = rng() < 0.5 ? 'rgba(230,240,245,0.5)' : 'rgba(20,30,38,0.45)';
+      g.fillStyle = rng() < 0.5 ? 'rgba(232,244,255,0.5)' : 'rgba(16,30,54,0.45)';
       g.beginPath();
       g.arc(Math.cos(a) * r, Math.sin(a) * r, 0.7 + rng() * 1.3, 0, Math.PI * 2);
       g.fill();
@@ -659,7 +659,7 @@ export class Renderer {
     g.stroke();
     g.beginPath();
     g.arc(0, 0, STONE_RADIUS - 0.8, 0, Math.PI * 2);
-    g.strokeStyle = 'rgba(235,245,250,0.55)';
+    g.strokeStyle = 'rgba(236,247,255,0.55)';
     g.lineWidth = 1.6;
     g.stroke();
     const plate = g.createRadialGradient(-3, -4, 1, 0, 0, 10.5);
@@ -685,7 +685,7 @@ export class Renderer {
     g.fill();
     g.beginPath();
     g.arc(0, 0, 2.4, 0, Math.PI * 2);
-    g.fillStyle = '#eef6fa';
+    g.fillStyle = '#f0f8ff';
     g.fill();
     if (stone.flash > 0.02) {
       g.beginPath();
@@ -720,8 +720,8 @@ export class Renderer {
       g.rotate(Math.atan2(uy, ux));
       const shine = g.createRadialGradient(0, 0, 4, 0, 0, 74);
       shine.addColorStop(0, `rgba(255,255,255,${0.34 + 0.3 * power})`);
-      shine.addColorStop(0.55, `rgba(190,240,255,${0.16 + 0.16 * power})`);
-      shine.addColorStop(1, 'rgba(190,240,255,0)');
+      shine.addColorStop(0.55, `rgba(190,230,255,${0.16 + 0.16 * power})`);
+      shine.addColorStop(1, 'rgba(190,230,255,0)');
       g.fillStyle = shine;
       g.beginPath();
       g.ellipse(0, 0, 78, 34, 0, 0, Math.PI * 2);
@@ -747,7 +747,7 @@ export class Renderer {
       g.translate(stone.x, stone.y - 66);
       g.scale(pulse, pulse);
       roundRect(g, -86, -17, 172, 30, 15);
-      g.fillStyle = team === 0 ? 'rgba(158,43,48,0.92)' : 'rgba(17,107,124,0.92)';
+      g.fillStyle = team === 0 ? 'rgba(160,40,44,0.92)' : 'rgba(15,76,140,0.92)';
       g.fill();
       g.strokeStyle = 'rgba(255,255,255,0.85)';
       g.lineWidth = 1.6;
@@ -798,7 +798,7 @@ export class Renderer {
       }
       g.globalAlpha = 1;
     }
-    g.strokeStyle = '#7a4d24';
+    g.strokeStyle = '#7a4a24';
     g.lineWidth = 4;
     g.lineCap = 'round';
     line(g, x + 12, y - 22 - bob, brushX, brushY);
@@ -851,8 +851,8 @@ export class Renderer {
       const flashR = 24 + 52 * strength;
       const grad = g.createRadialGradient(im.x, im.y, 1, im.x, im.y, flashR);
       grad.addColorStop(0, `rgba(255,255,255,${(0.9 * (1 - t) * (1 - t)).toFixed(3)})`);
-      grad.addColorStop(0.45, `rgba(255,217,122,${(0.45 * (1 - t)).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255,217,122,0)');
+      grad.addColorStop(0.45, `rgba(255,190,130,${(0.45 * (1 - t)).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255,190,130,0)');
       g.fillStyle = grad;
       g.beginPath();
       g.arc(im.x, im.y, flashR, 0, Math.PI * 2);
@@ -864,7 +864,7 @@ export class Renderer {
         const r = 12 + (1 - (1 - rt) * (1 - rt)) * (44 + 92 * strength);
         g.beginPath();
         g.arc(im.x, im.y, r, 0, Math.PI * 2);
-        g.strokeStyle = im.colour || '#ffd97a';
+        g.strokeStyle = im.colour || '#ffb37e';
         g.globalAlpha = (1 - rt) * alpha * (0.45 + 0.55 * strength);
         g.lineWidth = Math.max(1, width * (1 - rt * 0.7) * (0.6 + strength));
         g.stroke();
@@ -902,23 +902,23 @@ export class Renderer {
   drawMenu(g, state) {
     const t = state.time;
     const sky = g.createLinearGradient(0, 0, 0, VIEW.height);
-    sky.addColorStop(0, '#04101f');
-    sky.addColorStop(0.45, '#0a2438');
-    sky.addColorStop(0.78, '#10334a');
-    sky.addColorStop(1, '#0a2438');
+    sky.addColorStop(0, '#050f24');
+    sky.addColorStop(0.45, '#0e2a52');
+    sky.addColorStop(0.78, '#123763');
+    sky.addColorStop(1, '#0e2a52');
     g.fillStyle = sky;
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     for (const s of this.stars) {
       g.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.tw));
       g.beginPath();
       g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      g.fillStyle = '#dff2ff';
+      g.fillStyle = '#dff1ff';
       g.fill();
     }
     g.globalAlpha = 1;
     // Aurora curtains over the northern ice.
     for (let i = 0; i < 4; i++) {
-      const colours = ['64,224,178', '84,200,255', '190,120,255', '64,224,178'][i];
+      const colours = ['64,170,255', '84,200,255', '255,138,42', '64,170,255'][i];
       g.beginPath();
       for (let x = -40; x <= VIEW.width + 40; x += 20) {
         const y = 44 + i * 34 + Math.sin(x / 260 + t * 0.4 + i * 1.6) * 26
@@ -936,23 +936,23 @@ export class Renderer {
       g.fillStyle = grad;
       g.fill();
     }
-    this.drawMountains(g, 560, '#173c56', 90, 7);
-    this.drawMountains(g, 610, '#102f47', 64, 13);
+    this.drawMountains(g, 560, '#16457a', 90, 7);
+    this.drawMountains(g, 610, '#10305c', 64, 13);
     const lake = g.createLinearGradient(0, 612, 0, 800);
-    lake.addColorStop(0, '#123a52');
-    lake.addColorStop(1, '#071a29');
+    lake.addColorStop(0, '#14406e');
+    lake.addColorStop(1, '#0a2145');
     g.fillStyle = lake;
     g.fillRect(0, 612, VIEW.width, 188);
     for (let i = 0; i < 26; i++) {
       const x = (i * 173 + 60) % VIEW.width;
       const w = 40 + (i * 37) % 110;
-      g.fillStyle = `rgba(${i % 3 ? '64,224,178' : '190,120,255'},${0.05 + 0.04 * Math.sin(t * 1.3 + i)})`;
+      g.fillStyle = `rgba(${i % 3 ? '64,170,255' : '255,138,42'},${0.05 + 0.04 * Math.sin(t * 1.3 + i)})`;
       g.fillRect(x, 626 + (i * 29) % 150, w, 3);
     }
     g.save();
     g.translate(640, 754);
     g.scale(0.85, 0.34);
-    ['rgba(46,111,183,0.5)', 'rgba(244,250,252,0.45)', 'rgba(214,69,80,0.5)', 'rgba(247,251,253,0.5)']
+    ['rgba(20,80,160,0.5)', 'rgba(246,251,255,0.45)', 'rgba(226,59,59,0.5)', 'rgba(248,252,255,0.5)']
       .forEach((colour, i) => {
         g.beginPath();
         g.arc(0, 0, [150, 104, 60, 25][i], 0, Math.PI * 2);
@@ -961,9 +961,9 @@ export class Renderer {
       });
     g.restore();
     label(g, 'AURORA HOUSE', 640, 118, INK, 76, 'center', 800);
-    label(g, 'C U R L I N G', 640, 160, '#7fe3f0', 30, 'center', 800);
-    label(g, 'Championship Tour — ride the aurora ribbons, survive the storm ends', 640, 196, '#cfeaf5', 19, 'center', 650);
-    label(g, '4 rival skips · 4 venues · 6 challenges · 18 stars · aurora-storm ends · live commentary', 640, 224, '#ffe1a0', 16, 'center', 750);
+    label(g, 'C U R L I N G', 640, 160, '#7fc4ff', 30, 'center', 800);
+    label(g, 'Championship Tour — ride the aurora ribbons, survive the storm ends', 640, 196, '#d8efff', 19, 'center', 650);
+    label(g, '4 rival skips · 4 venues · 6 challenges · 18 stars · aurora-storm ends · live commentary', 640, 224, '#ffc79a', 16, 'center', 750);
     for (const b of state.buttons.filter((b) => b.group === 'mode')) {
       this.drawModeCard(g, b, state);
     }
@@ -982,65 +982,65 @@ export class Renderer {
         const beaten = state.tour.beaten.includes(i);
         const locked = i >= state.tour.unlocked;
         roundRect(g, x, 420, 278, 62, 12);
-        g.fillStyle = beaten ? 'rgba(64,224,178,0.16)' : locked ? 'rgba(10,32,52,0.85)' : 'rgba(255,196,64,0.14)';
+        g.fillStyle = beaten ? 'rgba(64,170,255,0.16)' : locked ? 'rgba(10,32,68,0.85)' : 'rgba(255,138,42,0.14)';
         g.fill();
-        g.strokeStyle = beaten ? 'rgba(64,224,178,0.7)' : locked ? 'rgba(140,205,238,0.25)' : GOLD;
+        g.strokeStyle = beaten ? 'rgba(64,170,255,0.7)' : locked ? 'rgba(140,200,245,0.25)' : ACCENT;
         g.lineWidth = 1.6;
         g.stroke();
         label(g, `${i + 1}. ${skip.name}`, x + 16, 446, locked ? DIM : INK, 15, 'left', 800);
         label(g, locked ? '🔒 locked' : beaten ? `✓ beaten · ${VENUES[i].name}` : `▶ next · ${VENUES[i].name}`,
-          x + 16, 468, beaten ? '#8ff5d2' : locked ? DIM : '#ffe1a0', 11.5, 'left', 700);
+          x + 16, 468, beaten ? '#8fd8ff' : locked ? DIM : '#ffc79a', 11.5, 'left', 700);
       });
       label(g, state.tour.champion ? '🏆 Aurora Crown champion — defend the trophy any time.'
         : 'One aurora-storm end per match · losing a stage costs nothing — retry freely.',
-      70, 512, '#cfeaf5', 14.5, 'left', 600);
+      70, 512, '#d8efff', 14.5, 'left', 600);
     } else if (state.menuMode !== 'challenge') {
       label(g, 'ENDS', 70, 408, DIM, 12, 'left', 800);
       label(g, state.menuMode === 'match' ? 'DIFFICULTY — SIGRID FROST' : 'PLAYERS', 540, 408, DIM, 12, 'left', 800);
-      label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style} One aurora-storm end per match.`, 70, 512, '#cfeaf5', 14.5, 'left', 600);
+      label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style} One aurora-storm end per match.`, 70, 512, '#d8efff', 14.5, 'left', 600);
     }
     // Clean menu: no name panel here — PLAY opens the centred
     // ENTER YOUR NAME pop-up. Career line only.
     const career = state.career;
     const totalStars = Object.values(career.stars).reduce((a, b) => a + b, 0);
     label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars}/18${career.matches ? ` · ${career.wins}W–${career.losses}L` : ''}`,
-      548, 592, GOLD, 16, 'center', 800);
+      548, 592, ACCENT, 16, 'center', 800);
     label(g, state.menuMode === 'tour' ? '▶ OPEN TOUR MAP, pick a stage — then enter your name'
       : '▶ Press PLAY — a pop-up asks your name 点 PLAY 后弹窗填名字',
-    548, 622, '#cfeaf5', 14.5, 'center', 700);
+    548, 622, '#d8efff', 14.5, 'center', 700);
     for (const b of state.buttons.filter((b) => b.id === 'play' || b.id === 'help')) {
       this.drawButton(g, b, state);
     }
-    label(g, '🖱 Aim with mouse · ✊ HOLD to charge (longer = farther) · RELEASE to throw · 🧹 HOLD while sliding to sweep it farther', 640, 684, 'rgba(234,246,251,0.95)', 15, 'center', 750);
+    label(g, '🖱 Aim with mouse · ✊ HOLD to charge (longer = farther) · RELEASE to throw · 🧹 HOLD while sliding to sweep it farther', 640, 684, 'rgba(238,247,255,0.95)', 15, 'center', 750);
     label(g, '⚡ Aurora-storm ends widen the ribbons (friction ×0.88 · curl ×1.35) · live commentary ticker on every sheet',
-      640, 708, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
+      640, 708, 'rgba(168,205,234,0.9)', 13.5, 'center', 600);
   }
   // Centred ENTER YOUR NAME modal over a dimmed menu/map/summary.
   drawNamePrompt(g, state) {
     const np = state.namePrompt;
     const t = state.time;
-    g.fillStyle = 'rgba(3,12,22,0.72)';
+    g.fillStyle = 'rgba(10,32,68,0.72)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     const panelY = np.two ? 150 : 190;
     const panelH = np.two ? 462 : 420;
     panel(g, 320, panelY, 640, panelH);
-    g.strokeStyle = 'rgba(255,196,64,0.9)';
+    g.strokeStyle = 'rgba(255,138,42,0.9)';
     g.lineWidth = 2.6;
     roundRect(g, 320, panelY, 640, panelH, 18);
     g.stroke();
-    label(g, np.two ? '✏ ENTER PLAYER NAMES' : '✏ ENTER YOUR NAME', 640, panelY + 58, GOLD, 34, 'center', 800);
+    label(g, np.two ? '✏ ENTER PLAYER NAMES' : '✏ ENTER YOUR NAME', 640, panelY + 58, ACCENT, 34, 'center', 800);
     label(g, np.two ? '填写两位玩家的名字 · type, or tap a preset' : '填写你的名字 · type, or tap a preset name',
-      640, panelY + 92, '#cfeaf5', 16, 'center', 700);
+      640, panelY + 92, '#d8efff', 16, 'center', 700);
     for (const b of state.buttons.filter((x) => x.group === 'name')) {
       const active = np.active === b.id.slice(5);
       if (np.two) {
         label(g, b.id === 'name-p1' ? 'PLAYER 1 玩家一' : 'PLAYER 2 玩家二',
-          b.x, b.y - 10, active ? GOLD : DIM, 13, 'left', 800);
+          b.x, b.y - 10, active ? ACCENT : DIM, 13, 'left', 800);
       }
       roundRect(g, b.x, b.y, b.w, b.h, 11);
-      g.fillStyle = active ? 'rgba(255,196,64,0.18)' : 'rgba(6,22,38,0.9)';
+      g.fillStyle = active ? 'rgba(255,138,42,0.18)' : 'rgba(10,32,68,0.9)';
       g.fill();
-      g.strokeStyle = active ? GOLD : 'rgba(140,205,238,0.55)';
+      g.strokeStyle = active ? ACCENT : 'rgba(140,200,245,0.55)';
       g.lineWidth = active ? 2.6 : 1.5;
       g.stroke();
       const shown = b.label || '';
@@ -1048,7 +1048,7 @@ export class Renderer {
       if (active && Math.sin(t * 6) > 0) {
         g.font = `800 27px ${FONT}`;
         const tw = g.measureText(shown).width;
-        label(g, '▌', b.x + 22 + tw, b.y + 39, GOLD, 27, 'left', 800);
+        label(g, '▌', b.x + 22 + tw, b.y + 39, ACCENT, 27, 'left', 800);
       }
       if (!active) label(g, '✏ click to type', b.x + b.w - 16, b.y + 37, DIM, 13, 'right', 700);
     }
@@ -1076,7 +1076,7 @@ export class Renderer {
     g.closePath();
     g.fillStyle = colour;
     g.fill();
-    g.fillStyle = 'rgba(230,244,250,0.55)';
+    g.fillStyle = 'rgba(232,246,255,0.55)';
     for (const [px, py] of peaks) {
       g.beginPath();
       g.moveTo(px - 15, py + 17);
@@ -1093,56 +1093,56 @@ export class Renderer {
     const hover = state.hoverId === b.id;
     roundRect(g, b.x, b.y, b.w, b.h, 16);
     const grad = g.createLinearGradient(0, b.y, 0, b.y + b.h);
-    grad.addColorStop(0, b.active ? 'rgba(24,72,96,0.96)' : 'rgba(13,38,58,0.92)');
-    grad.addColorStop(1, b.active ? 'rgba(13,48,70,0.96)' : 'rgba(8,26,42,0.92)');
+    grad.addColorStop(0, b.active ? 'rgba(24,76,128,0.96)' : 'rgba(12,38,80,0.92)');
+    grad.addColorStop(1, b.active ? 'rgba(14,48,96,0.96)' : 'rgba(10,32,68,0.92)');
     g.fillStyle = grad;
     g.fill();
-    g.strokeStyle = b.active ? GOLD : hover ? 'rgba(160,220,245,0.8)' : 'rgba(140,205,238,0.35)';
+    g.strokeStyle = b.active ? ACCENT : hover ? 'rgba(160,212,250,0.8)' : 'rgba(140,200,245,0.35)';
     g.lineWidth = b.active ? 3 : 1.6;
     g.stroke();
     const icons = { tour: '🏆', match: 'VS', challenge: '★', '2p': '2P' };
     g.beginPath();
     g.arc(b.x + 44, b.y + 44, 27, 0, Math.PI * 2);
-    g.fillStyle = b.active ? 'rgba(255,196,64,0.92)' : 'rgba(120,190,225,0.22)';
+    g.fillStyle = b.active ? 'rgba(255,138,42,0.92)' : 'rgba(110,185,240,0.22)';
     g.fill();
-    label(g, icons[b.mode], b.x + 44, b.y + 52, b.active ? '#17334a' : INK, 19, 'center', 800);
+    label(g, icons[b.mode], b.x + 44, b.y + 52, b.active ? '#123763' : INK, 19, 'center', 800);
     label(g, b.title, b.x + 86, b.y + 42, INK, b.title.length > 9 ? 21 : 27, 'left', 800);
-    label(g, b.sub, b.x + 86, b.y + 68, '#7fe3f0', 15, 'left', 700);
+    label(g, b.sub, b.x + 86, b.y + 68, '#7fc4ff', 15, 'left', 700);
     wrapText(g, b.detail, b.x + 24, b.y + 100, b.w - 44, 19, DIM, 13.5, 600);
   }
   drawChallengeButton(g, b, state) {
     const hover = state.hoverId === b.id;
     roundRect(g, b.x, b.y, b.w, b.h, 12);
-    g.fillStyle = b.active ? 'rgba(24,72,96,0.95)' : hover ? 'rgba(18,54,78,0.94)' : 'rgba(10,32,52,0.92)';
+    g.fillStyle = b.active ? 'rgba(24,76,128,0.95)' : hover ? 'rgba(18,56,104,0.94)' : 'rgba(10,32,68,0.92)';
     g.fill();
-    g.strokeStyle = b.active ? GOLD : 'rgba(140,205,238,0.35)';
+    g.strokeStyle = b.active ? ACCENT : 'rgba(140,200,245,0.35)';
     g.lineWidth = b.active ? 2.6 : 1.4;
     g.stroke();
     label(g, b.label, b.x + 18, b.y + 26, INK, 16.5, 'left', 800);
     label(g, b.sub, b.x + 18, b.y + 48, DIM, 12, 'left', 600);
-    label(g, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), b.x + b.w - 16, b.y + 30, b.stars ? GOLD : 'rgba(159,195,212,0.6)', 17, 'right', 800);
+    label(g, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), b.x + b.w - 16, b.y + 30, b.stars ? ACCENT : 'rgba(168,205,234,0.6)', 17, 'right', 800);
   }
   drawScoreboard(g, state) {
     panel(g, 40, 16, 1028, 118);
     if (state.mode === 'challenge' && state.challenge) {
       const { def, shotsUsed } = state.challenge;
-      label(g, 'CHALLENGE', 66, 48, '#7fe3f0', 13, 'left', 800);
+      label(g, 'CHALLENGE', 66, 48, '#7fc4ff', 13, 'left', 800);
       label(g, def.name, 66, 82, INK, 30, 'left', 800);
       label(g, def.goal, 66, 110, DIM, 15, 'left', 600);
       const best = state.career.stars[def.id] || 0;
-      label(g, `BEST ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`, 700, 64, best ? GOLD : DIM, 24, 'left', 800);
+      label(g, `BEST ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`, 700, 64, best ? ACCENT : DIM, 24, 'left', 800);
       label(g, `STONE ${Math.min(shotsUsed + 1, def.shots)} OF ${def.shots}`, 700, 92, INK, 16, 'left', 800);
       label(g, state.iceSummary, 700, 116, DIM, 13, 'left', 700);
       return;
     }
     // match score reads at a glance, even on a phone preview.
     label(g, 'AURORA HOUSE', 66, 46, INK, 20, 'left', 800);
-    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : state.mode === 'tour' ? `vs ${state.skip.name}` : `vs ${RIVAL.name}`, 67, 68, '#7fe3f0', 12, 'left', 700);
+    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : state.mode === 'tour' ? `vs ${state.skip.name}` : `vs ${RIVAL.name}`, 67, 68, '#7fc4ff', 12, 'left', 700);
     label(g, state.mode === 'tour' ? `${state.venue.name} · ${state.endsTotal} ENDS` : `${state.difficultyLabel} · ${state.endsTotal} ENDS`, 67, 88, DIM, 11, 'left', 600);
     if (state.storm) {
-      label(g, '⚡ STORM END', 67, 110, '#8ff5d2', 12.5, 'left', 800);
+      label(g, '⚡ STORM END', 67, 110, '#8fd8ff', 12.5, 'left', 800);
     } else if (state.stormEnd && state.end < state.stormEnd) {
-      label(g, `⚡ storm: end ${state.stormEnd}`, 67, 110, 'rgba(143,245,210,0.75)', 11.5, 'left', 700);
+      label(g, `⚡ storm: end ${state.stormEnd}`, 67, 110, 'rgba(143,216,255,0.75)', 11.5, 'left', 700);
     }
     const [nameA, nameB] = state.teamNames;
     const [totalA, totalB] = state.totals;
@@ -1150,17 +1150,17 @@ export class Renderer {
     const cx = 566;
     if (leader !== -1) {
       roundRect(g, leader === 0 ? cx - 252 : cx + 62, 28, 190, 62, 16);
-      g.fillStyle = leader === 0 ? 'rgba(255,180,84,0.16)' : 'rgba(127,227,240,0.15)';
+      g.fillStyle = leader === 0 ? 'rgba(255,160,77,0.16)' : 'rgba(127,196,255,0.15)';
       g.fill();
-      g.strokeStyle = leader === 0 ? 'rgba(255,180,84,0.65)' : 'rgba(127,227,240,0.6)';
+      g.strokeStyle = leader === 0 ? 'rgba(255,160,77,0.65)' : 'rgba(127,196,255,0.6)';
       g.lineWidth = 1.6;
       g.stroke();
     }
     const fit = (n) => (n.length > 11 ? 15 : n.length > 8 ? 18 : n.length > 6 ? 20 : 23);
-    label(g, nameA, cx - 70, 66, leader === 0 ? GOLD : TEAMS[0].accent, fit(nameA), 'right', 800);
+    label(g, nameA, cx - 70, 66, leader === 0 ? ACCENT : TEAMS[0].accent, fit(nameA), 'right', 800);
     label(g, `${totalA} : ${totalB}`, cx, 74, INK, 48, 'center', 800);
-    label(g, nameB, cx + 70, 66, leader === 1 ? GOLD : TEAMS[1].accent, fit(nameB), 'left', 800);
-    label(g, leader === -1 ? 'TIED' : `${state.teamNames[leader]} LEADS`, cx, 98, leader === -1 ? DIM : GOLD, 11, 'center', 800);
+    label(g, nameB, cx + 70, 66, leader === 1 ? ACCENT : TEAMS[1].accent, fit(nameB), 'left', 800);
+    label(g, leader === -1 ? 'TIED' : `${state.teamNames[leader]} LEADS`, cx, 98, leader === -1 ? DIM : ACCENT, 11, 'center', 800);
     const ends = state.endsTotal;
     const lineFor = (t) => Array.from({ length: ends }, (_, e) =>
       state.scores[e] ? String(state.scores[e][t]) : '·').join('  ');
@@ -1171,12 +1171,12 @@ export class Renderer {
     label(g, `END ${Math.min(state.end, state.endsTotal)} / ${state.endsTotal}`, rx, 50, INK, 21, 'left', 800);
     const hammerTeam = TEAMS[state.hammer];
     roundRect(g, rx, 62, 176, 30, 8);
-    g.fillStyle = 'rgba(255,196,64,0.15)';
+    g.fillStyle = 'rgba(255,138,42,0.15)';
     g.fill();
-    g.strokeStyle = 'rgba(255,196,64,0.55)';
+    g.strokeStyle = 'rgba(255,138,42,0.55)';
     g.stroke();
     drawHammer(g, rx + 18, 77);
-    label(g, `${state.teamNames[state.hammer]} HAMMER`, rx + 34, 82, '#ffd97a', state.teamNames[state.hammer].length > 10 ? 10.5 : 12.5, 'left', 800);
+    label(g, `${state.teamNames[state.hammer]} HAMMER`, rx + 34, 82, '#ffb37e', state.teamNames[state.hammer].length > 10 ? 10.5 : 12.5, 'left', 800);
     TEAMS.forEach((team, t) => {
       const left = state.stonesPerTeam - state.thrown[t];
       for (let i = 0; i < state.stonesPerTeam; i++) {
@@ -1201,28 +1201,28 @@ export class Renderer {
     label(g, text, 1173, 192, counting.team === -1 ? DIM : TEAMS[counting.team].accent, 13.5, 'center', 800);
     // Ice condition + aurora ribbons: the living-ice readout.
     roundRect(g, 1094, 202, 158, 56, 10);
-    g.fillStyle = state.storm ? 'rgba(64,224,178,0.22)' : 'rgba(64,224,178,0.10)';
+    g.fillStyle = state.storm ? 'rgba(64,170,255,0.22)' : 'rgba(64,170,255,0.10)';
     g.fill();
-    g.strokeStyle = state.storm ? '#64e0b2' : 'rgba(64,224,178,0.45)';
+    g.strokeStyle = state.storm ? '#4fb3ff' : 'rgba(64,170,255,0.45)';
     g.lineWidth = state.storm ? 2.2 : 1.3;
     g.stroke();
-    label(g, state.storm ? '⚡ AURORA STORM' : state.ice.condition.label, 1173, 222, '#8ff5d2', 13, 'center', 800);
+    label(g, state.storm ? '⚡ AURORA STORM' : state.ice.condition.label, 1173, 222, '#8fd8ff', 13, 'center', 800);
     label(g, `friction ×${state.ice.env.friction.toFixed(2)} · curl ×${state.ice.env.curl.toFixed(2)}`, 1173, 240, DIM, 11, 'center', 650);
     label(g, `${state.ice.ribbons.length} ribbons · ` + state.ice.ribbons.map((r) => RIBBON_KINDS[r.kind].label[0]).join('+') + '',
-    1173, 254, '#cfeaf5', 10.5, 'center', 700);
+    1173, 254, '#d8efff', 10.5, 'center', 700);
     // Tactical panel: skip's suggestion and predicted counting.
     label(g, 'TACTICS', 1098, 276, DIM, 10.5, 'left', 800);
     if (state.suggestion && (state.phase === 'aim' || state.phase === 'charge')) {
-      const lines = wrapText(g, state.suggestion.text, 1098, 293, 152, 15, '#ffe1a0', 11.5, 650);
+      const lines = wrapText(g, state.suggestion.text, 1098, 293, 152, 15, '#ffc79a', 11.5, 650);
       const pc = state.predictedCounting;
       if (pc) {
         const pred = pc.team === -1
           ? 'Preview: house empty'
           : `Preview: ${state.teamNames[pc.team]} counts ${pc.count}`;
-        label(g, pred, 1098, 293 + lines * 15 + 3, pc.team === state.turnTeam ? '#8ff5d2' : '#ffb0a0', 11.5, 'left', 750);
+        label(g, pred, 1098, 293 + lines * 15 + 3, pc.team === state.turnTeam ? '#8fd8ff' : '#ffc4a3', 11.5, 'left', 750);
       }
     } else if (state.mode === 'challenge' && state.challenge) {
-      wrapText(g, state.challenge.def.hint, 1098, 293, 152, 15, '#ffe1a0', 11.5, 650);
+      wrapText(g, state.challenge.def.hint, 1098, 293, 152, 15, '#ffc79a', 11.5, 650);
     } else {
       wrapText(g, state.ice.condition.note, 1098, 294, 152, 16, DIM, 12, 600);
     }
@@ -1230,7 +1230,7 @@ export class Renderer {
       const suggested = state.suggestion && state.suggestion.call === b.id.slice(5)
         && (state.phase === 'aim' || state.phase === 'charge');
       this.drawButton(g, b, state);
-      if (suggested) label(g, 'SKIP’S CALL', b.x + b.w - 8, b.y + 12, b.active ? '#17334a' : GOLD, 8.5, 'right', 800);
+      if (suggested) label(g, 'SKIP’S CALL', b.x + b.w - 8, b.y + 12, b.active ? '#123763' : ACCENT, 8.5, 'right', 800);
     }
     label(g, 'TURN', 1173, 524, DIM, 10.5, 'center', 700);
     for (const b of state.buttons.filter((b) => b.group === 'turn' || b.group === 'rail')) {
@@ -1240,20 +1240,20 @@ export class Renderer {
   drawHouseInset(g, state, cx, cy, scale) {
     g.save();
     g.translate(cx, cy);
-    const colours = ['#2e6fb7', '#f4fafc', '#d64550', '#f7fbfd'];
+    const colours = ['#1450a0', '#f6fbff', '#e23b3b', '#f8fcff'];
     HOUSE.rings.forEach((r, i) => {
       g.beginPath();
       g.arc(0, 0, r * scale, 0, Math.PI * 2);
       g.fillStyle = colours[i];
       g.fill();
     });
-    g.strokeStyle = 'rgba(23,51,74,0.5)';
+    g.strokeStyle = 'rgba(14,42,82,0.5)';
     g.lineWidth = 1.4;
     line(g, -HOUSE.rings[0] * scale, 0, HOUSE.rings[0] * scale, 0);
     line(g, 0, -HOUSE.rings[0] * scale, 0, HOUSE.rings[0] * scale);
     g.beginPath();
     g.arc(0, 0, 4, 0, Math.PI * 2);
-    g.fillStyle = '#17334a';
+    g.fillStyle = '#123763';
     g.fill();
     const counting = countingStones(state.stones);
     for (const stone of state.stones) {
@@ -1271,7 +1271,7 @@ export class Renderer {
       if (counting.shot === stone) {
         g.beginPath();
         g.arc(x, y, STONE_RADIUS * scale + 3.4, 0, Math.PI * 2);
-        g.strokeStyle = GOLD;
+        g.strokeStyle = ACCENT;
         g.lineWidth = 2.2;
         g.stroke();
       }
@@ -1283,13 +1283,13 @@ export class Renderer {
     roundRect(g, b.x, b.y, b.w, b.h, 9);
     const active = b.active && !b.disabled;
     g.fillStyle = active
-      ? 'rgba(255,196,64,0.92)'
-      : hover && !b.disabled ? 'rgba(120,190,225,0.34)' : 'rgba(120,190,225,0.16)';
+      ? 'rgba(255,138,42,0.92)'
+      : hover && !b.disabled ? 'rgba(110,185,240,0.34)' : 'rgba(110,185,240,0.16)';
     g.fill();
-    g.strokeStyle = active ? '#ffe1a0' : 'rgba(160,220,245,0.4)';
+    g.strokeStyle = active ? '#ffc79a' : 'rgba(160,212,250,0.4)';
     g.lineWidth = 1.4;
     g.stroke();
-    label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 + 5, active ? '#17334a' : b.disabled ? 'rgba(234,246,251,0.4)' : INK, b.fontSize || 13, 'center', 800);
+    label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 + 5, active ? '#123763' : b.disabled ? 'rgba(238,247,255,0.4)' : INK, b.fontSize || 13, 'center', 800);
   }
   // Always-on control strip while aiming/charging/sliding: the current
   // step lights up, so hold-to-charge and hold-to-sweep are never a guess.
@@ -1306,9 +1306,9 @@ export class Renderer {
     ];
     const active = phase === 'aim' ? 0 : phase === 'charge' ? 2 : phase === 'sliding' ? 4 : -1;
     roundRect(g, 40, 686, 1028, 38, 12);
-    g.fillStyle = 'rgba(7,26,42,0.88)';
+    g.fillStyle = 'rgba(10,32,68,0.88)';
     g.fill();
-    g.strokeStyle = 'rgba(100,224,178,0.55)';
+    g.strokeStyle = 'rgba(79,179,255,0.55)';
     g.lineWidth = 1.5;
     g.stroke();
     let x = 58;
@@ -1318,18 +1318,18 @@ export class Renderer {
       const w = g.measureText(text).width + 22;
       if (isActive) {
         roundRect(g, x - 8, 692, w, 26, 13);
-        g.fillStyle = 'rgba(255,196,64,0.92)';
+        g.fillStyle = 'rgba(255,138,42,0.92)';
         g.fill();
       }
-      label(g, `${i + 1} ${text}`, x, 710, isActive ? '#17334a' : 'rgba(207,234,245,0.92)', 14, 'left', 800);
+      label(g, `${i + 1} ${text}`, x, 710, isActive ? '#123763' : 'rgba(216,239,255,0.92)', 14, 'left', 800);
       x += w + 14;
     });
     if (phase === 'aiAim') {
-      label(g, '🧹 watch their sweepers — brooms down carry the stone', 1052, 710, '#7fe3f0', 14, 'right', 800);
+      label(g, '🧹 watch their sweepers — brooms down carry the stone', 1052, 710, '#7fc4ff', 14, 'right', 800);
     }
   }
   drawGuide(g, state) {
-    g.fillStyle = 'rgba(5,18,30,0.55)';
+    g.fillStyle = 'rgba(10,32,68,0.55)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 330, 196, 620, 392);
     label(g, 'HOW TO THROW — 10 SECONDS', 640, 244, INK, 27, 'center', 800);
@@ -1345,7 +1345,7 @@ export class Renderer {
     ];
     rows.forEach(([head, text], i) => {
       const y = 286 + i * 34;
-      label(g, head, 372, y, '#7fe3f0', 16, 'left', 800);
+      label(g, head, 372, y, '#7fc4ff', 16, 'left', 800);
       label(g, text, 512, y, INK, 15.5, 'left', 600);
     });
     for (const b of state.buttons.filter((b) => b.group === 'guide')) {
@@ -1362,19 +1362,19 @@ export class Renderer {
     } else if (state.phase === 'replay' && state.replay) {
       const w = 420;
       const x = 800;
-      label(g, 'REPLAY', x, 744, '#7fe3f0', 11, 'left', 800);
+      label(g, 'REPLAY', x, 744, '#7fc4ff', 11, 'left', 800);
       roundRect(g, x, 750, w, 9, 4.5);
-      g.fillStyle = 'rgba(120,190,225,0.25)';
+      g.fillStyle = 'rgba(110,185,240,0.25)';
       g.fill();
       roundRect(g, x, 750, Math.max(9, w * clamp(state.replay.time / state.replay.duration, 0, 1)), 9, 4.5);
-      g.fillStyle = '#64e0b2';
+      g.fillStyle = '#4fb3ff';
       g.fill();
     } else if (state.phase === 'sliding' && state.sliding) {
       const team = TEAMS[state.sliding.team];
       const pace = Math.round(Math.hypot(state.sliding.stone.vx, state.sliding.stone.vy));
       label(g, state.sliding.sweeping ? 'SWEEPING — line held' : `PACE ${pace}`, 1244, 754, team.accent, 15, 'right', 750);
     } else if (state.rivalLine && (state.mode === 'match' || state.mode === 'tour') && state.phase === 'aiAim') {
-      label(g, state.rivalLineText || state.rivalLine, 1244, 754, '#9fc3d4', 13, 'right', 600);
+      label(g, state.rivalLineText || state.rivalLine, 1244, 754, '#a8cdea', 13, 'right', 600);
     }
   }
   drawWeightMeter(g, state) {
@@ -1410,9 +1410,9 @@ export class Renderer {
       readout = `WEIGHT ${Math.round(weight * 100)}% · ${zone} · stops ≈ ${metres.toFixed(1)} m`
         + (carry > 0.3 ? ` · 🧹 swept +${carry.toFixed(1)} m` : '');
     }
-    label(g, readout, x, y - 7, '#ffe1a0', 12.5, 'left', 800);
-    const zones = [[0, '#7fb6cc'], [(calls[0].at + calls[1].at) / 2, '#57c785'],
-      [(calls[1].at + calls[2].at) / 2, '#ffc440'], [(calls[2].at + calls[3].at) / 2, '#ff8a5c']];
+    label(g, readout, x, y - 7, '#ffc79a', 12.5, 'left', 800);
+    const zones = [[0, '#8fc0e8'], [(calls[0].at + calls[1].at) / 2, '#3fa9f5'],
+      [(calls[1].at + calls[2].at) / 2, '#ff8a2a'], [(calls[2].at + calls[3].at) / 2, '#ff7a3c']];
     zones.forEach(([from, colour], i) => {
       const to = i + 1 < zones.length ? zones[i + 1][0] : 1;
       g.fillStyle = colour;
@@ -1421,22 +1421,22 @@ export class Renderer {
       g.globalAlpha = 1;
     });
     roundRect(g, x, y, w, h, 6);
-    g.strokeStyle = 'rgba(220,245,255,0.55)';
+    g.strokeStyle = 'rgba(224,242,255,0.55)';
     g.lineWidth = 1.4;
     g.stroke();
     for (const call of calls) {
       const cx = x + call.at * w;
-      g.strokeStyle = 'rgba(234,246,251,0.7)';
+      g.strokeStyle = 'rgba(238,247,255,0.7)';
       line(g, cx, y - 3, cx, y + h + 3);
-      label(g, call.label, cx, y + h + (call.id === 'raise' ? 27 : 15), call.id === state.aim.call ? GOLD : DIM, 10, 'center', 700);
+      label(g, call.label, cx, y + h + (call.id === 'raise' ? 27 : 15), call.id === state.aim.call ? ACCENT : DIM, 10, 'center', 700);
     }
     const charge = state.aim.charge;
     if (charge > 0) {
       roundRect(g, x, y, Math.max(10, charge * w), h, 6);
       const grad = g.createLinearGradient(x, 0, x + w, 0);
-      grad.addColorStop(0, '#57c785');
-      grad.addColorStop(0.55, '#ffc440');
-      grad.addColorStop(1, '#e5484d');
+      grad.addColorStop(0, '#3fa9f5');
+      grad.addColorStop(0.55, '#ff8a2a');
+      grad.addColorStop(1, '#e83a3a');
       g.fillStyle = grad;
       g.fill();
     }
@@ -1448,20 +1448,20 @@ export class Renderer {
       g.lineTo(cx + 6, y - 12);
       g.lineTo(cx, y - 4);
       g.closePath();
-      g.fillStyle = GOLD;
+      g.fillStyle = ACCENT;
       g.fill();
     }
   }
   drawReplayBadge(g, state) {
     roundRect(g, 52, 146, 150, 34, 9);
-    g.fillStyle = 'rgba(8,28,44,0.88)';
+    g.fillStyle = 'rgba(10,32,68,0.88)';
     g.fill();
-    g.strokeStyle = 'rgba(100,224,178,0.8)';
+    g.strokeStyle = 'rgba(79,179,255,0.8)';
     g.lineWidth = 1.6;
     g.stroke();
     g.beginPath();
     g.arc(74, 163, 6, 0, Math.PI * 2);
-    g.fillStyle = Math.sin(state.time * 5) > 0 ? '#e5484d' : 'rgba(229,72,77,0.35)';
+    g.fillStyle = Math.sin(state.time * 5) > 0 ? '#e83a3a' : 'rgba(232,58,58,0.35)';
     g.fill();
     label(g, 'REPLAY', 90, 169, INK, 15, 'left', 800);
   }
@@ -1470,9 +1470,9 @@ export class Renderer {
     g.save();
     g.globalAlpha = clamp(state.banner.life, 0, 1);
     roundRect(g, 310, 196, 660, sub ? 92 : 66, 16);
-    g.fillStyle = 'rgba(8,28,44,0.88)';
+    g.fillStyle = 'rgba(10,32,68,0.88)';
     g.fill();
-    g.strokeStyle = team >= 0 ? TEAMS[team].accent : 'rgba(255,196,64,0.8)';
+    g.strokeStyle = team >= 0 ? TEAMS[team].accent : 'rgba(255,138,42,0.8)';
     g.lineWidth = 2;
     g.stroke();
     label(g, title, 640, sub ? 240 : 238, INK, 30, 'center', 800);
@@ -1497,7 +1497,7 @@ export class Renderer {
   }
   drawEndSummary(g, state) {
     const s = state.endResult;
-    g.fillStyle = 'rgba(5,18,30,0.45)';
+    g.fillStyle = 'rgba(10,32,68,0.45)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 390, 222, 500, 330);
     label(g, `END ${s.end} COMPLETE`, 640, 272, DIM, 15, 'center', 700);
@@ -1506,9 +1506,9 @@ export class Renderer {
     label(g, s.note, 640, 354, DIM, 15, 'center', 600);
     label(g, `${state.teamNames[0]} ${state.totals[0]}  —  ${state.totals[1]} ${state.teamNames[1]}`, 640, 398, INK, 22, 'center', 800);
     label(g, s.team === -1 ? `${state.teamNames[state.hammer]} keeps the hammer`
-      : `${state.teamNames[state.hammer]} has the hammer next end`, 640, 428, '#ffd97a', 14.5, 'center', 700);
+      : `${state.teamNames[state.hammer]} has the hammer next end`, 640, 428, '#ffb37e', 14.5, 'center', 700);
     if ((state.mode === 'match' || state.mode === 'tour') && state.rivalLine) {
-      label(g, state.rivalLineText || state.rivalLine, 640, 458, '#9fc3d4', 13.5, 'center', 600);
+      label(g, state.rivalLineText || state.rivalLine, 640, 458, '#a8cdea', 13.5, 'center', 600);
     }
     label(g, this.careerLine(state), 640, 486, DIM, 13, 'center', 650);
     for (const b of state.buttons.filter((b) => b.group === 'summary')) {
@@ -1517,7 +1517,7 @@ export class Renderer {
   }
   drawMatchSummary(g, state) {
     const winner = state.totals[0] === state.totals[1] ? -1 : state.totals[0] > state.totals[1] ? 0 : 1;
-    g.fillStyle = 'rgba(5,18,30,0.55)';
+    g.fillStyle = 'rgba(10,32,68,0.55)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 340, 180, 600, 396);
     const tour = state.mode === 'tour';
@@ -1525,7 +1525,7 @@ export class Renderer {
     label(g, tour ? `CHAMPIONSHIP TOUR · ${state.venue.name}` : 'MATCH RESULT', 640, 224, DIM, 14, 'center', 700);
     if (champion) this.drawTrophy(g, 640, 292, 1.15);
     label(g, champion ? '🏆 AURORA CROWN CHAMPION' : winner === -1 ? 'A DRAW' : `${state.teamNames[winner].split(' ·')[0]} WINS`, 640, champion ? 368 : 300,
-    winner === -1 ? INK : champion ? GOLD : TEAMS[winner].accent, champion ? 36 : 46, 'center', 800);
+    winner === -1 ? INK : champion ? ACCENT : TEAMS[winner].accent, champion ? 36 : 46, 'center', 800);
     label(g, `${state.teamNames[0]} ${state.totals[0]}  —  ${state.totals[1]} ${state.teamNames[1]}`, 640, champion ? 402 : 346, INK, 24, 'center', 800);
     label(g, champion ? `${state.names.p1[0] + state.names.p1.slice(1).toLowerCase()} lifts the Aurora Crown trophy under the storm lights.` : tour && state.tourResult && state.tourResult.unlockedNext
         ? `🔓 Unlocked: ${SKIPS[state.tourStage + 1].name} at ${VENUES[state.tourStage + 1].name}`
@@ -1533,16 +1533,16 @@ export class Renderer {
           : winner === 0 ? `The club trophy stays with ${state.names.p1[0] + state.names.p1.slice(1).toLowerCase()} tonight.`
             : winner === 1 ? 'Sigrid takes the trophy. Run it back?'
               : 'Honours even on the Aurora ice.', 640, champion ? 428 : 380, DIM, 15, 'center', 600);
-    label(g, this.careerLine(state), 640, 452, '#cfeaf5', 14.5, 'center', 700);
-    if (tour && state.rivalLine) label(g, state.rivalLineText || state.rivalLine, 640, 476, '#9fc3d4', 13, 'center', 600);
+    label(g, this.careerLine(state), 640, 452, '#d8efff', 14.5, 'center', 700);
+    if (tour && state.rivalLine) label(g, state.rivalLineText || state.rivalLine, 640, 476, '#a8cdea', 13, 'center', 600);
     const badges = tour ? [] : this.achievements(state);
     badges.forEach(([name, earned], i) => {
       const x = 640 + (i - (badges.length - 1) / 2) * 104;
       g.beginPath();
       g.arc(x, 488, 15, 0, Math.PI * 2);
-      g.fillStyle = earned ? 'rgba(255,196,64,0.92)' : 'rgba(120,190,225,0.16)';
+      g.fillStyle = earned ? 'rgba(255,138,42,0.92)' : 'rgba(110,185,240,0.16)';
       g.fill();
-      label(g, earned ? '★' : '☆', x, 494, earned ? '#17334a' : DIM, 15, 'center', 800);
+      label(g, earned ? '★' : '☆', x, 494, earned ? '#123763' : DIM, 15, 'center', 800);
       label(g, name, x, 514, earned ? INK : DIM, 9.5, 'center', 700);
     });
     for (const b of state.buttons.filter((b) => b.group === 'summary')) {
@@ -1551,12 +1551,12 @@ export class Renderer {
   }
   drawChallengeResult(g, state) {
     const { def, result } = state.challenge;
-    g.fillStyle = 'rgba(5,18,30,0.45)';
+    g.fillStyle = 'rgba(10,32,68,0.45)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 380, 222, 520, 330);
     label(g, def.name.toUpperCase(), 640, 272, DIM, 15, 'center', 700);
-    label(g, result.success ? 'CHALLENGE COMPLETE' : 'NOT THIS TIME', 640, 320, result.success ? '#8ff5d2' : '#ffb0a0', 36, 'center', 800);
-    label(g, '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars), 640, 376, result.stars ? GOLD : DIM, 44, 'center', 800);
+    label(g, result.success ? 'CHALLENGE COMPLETE' : 'NOT THIS TIME', 640, 320, result.success ? '#8fd8ff' : '#ffc4a3', 36, 'center', 800);
+    label(g, '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars), 640, 376, result.stars ? ACCENT : DIM, 44, 'center', 800);
     wrapText(g, result.detail, 640, 412, 440, 21, INK, 15.5, 600, 'center');
     const best = state.career.stars[def.id] || 0;
     label(g, `Best on this challenge: ${'★'.repeat(best)}${'☆'.repeat(3 - best)}   ·   ${this.careerLine(state)}`, 640, 486, DIM, 13, 'center', 650);
@@ -1568,21 +1568,21 @@ export class Renderer {
   drawTourMap(g, state) {
     const t = state.time;
     const sky = g.createLinearGradient(0, 0, 0, VIEW.height);
-    sky.addColorStop(0, '#04101f');
-    sky.addColorStop(0.5, '#0a2438');
-    sky.addColorStop(1, '#0d2c42');
+    sky.addColorStop(0, '#050f24');
+    sky.addColorStop(0.5, '#0e2a52');
+    sky.addColorStop(1, '#0e2c55');
     g.fillStyle = sky;
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     for (const s of this.stars) {
       g.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.tw));
       g.beginPath();
       g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      g.fillStyle = '#dff2ff';
+      g.fillStyle = '#dff1ff';
       g.fill();
     }
     g.globalAlpha = 1;
     for (let i = 0; i < 3; i++) {
-      const colours = ['64,224,178', '84,200,255', '190,120,255'][i];
+      const colours = ['64,170,255', '84,200,255', '255,138,42'][i];
       g.beginPath();
       for (let x = -40; x <= VIEW.width + 40; x += 20) {
         const y = 36 + i * 30 + Math.sin(x / 260 + t * 0.4 + i * 1.6) * 22;
@@ -1598,14 +1598,14 @@ export class Renderer {
       g.fillStyle = grad;
       g.fill();
     }
-    this.drawMountains(g, 800, '#102f47', 120, 21);
+    this.drawMountains(g, 800, '#10305c', 120, 21);
     label(g, '🏆 CHAMPIONSHIP TOUR', 640, 96, INK, 46, 'center', 800);
-    label(g, `${state.names.p1} — 4 rival skips · 4 venues · 6 challenges · 18 stars · one storm end per match`, 640, 130, '#ffe1a0', 17, 'center', 750);
+    label(g, `${state.names.p1} — 4 rival skips · 4 venues · 6 challenges · 18 stars · one storm end per match`, 640, 130, '#ffc79a', 17, 'center', 750);
     label(g, state.tour.champion ? '🏆 Aurora Crown champion — every venue is open. Defend the trophy.'
       : 'Beat each skip to unlock the next venue. Losing costs nothing — retry freely.',
     640, 158, DIM, 15, 'center', 600);
     g.save();
-    g.strokeStyle = 'rgba(255,196,64,0.55)';
+    g.strokeStyle = 'rgba(255,138,42,0.55)';
     g.lineWidth = 3;
     g.setLineDash([10, 8]);
     line(g, 209, 282, 1071, 282);
@@ -1619,8 +1619,8 @@ export class Renderer {
     }
     const beatenCount = state.tour.beaten.length;
     label(g, `Tour progress ${beatenCount}/4 skips beaten${state.tour.champion ? ' · 🏆 Crown trophy won' : ' · 🏆 Crown trophy awaits at the Colosseum'}`,
-      1210, 700, '#cfeaf5', 15, 'right', 700);
-    label(g, 'Click a venue card to play that stage · Enter plays the next rival · Esc menu', 640, 756, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
+      1210, 700, '#d8efff', 15, 'right', 700);
+    label(g, 'Click a venue card to play that stage · Enter plays the next rival · Esc menu', 640, 756, 'rgba(168,205,234,0.9)', 13.5, 'center', 600);
   }
   drawTourCard(g, b, state) {
     const i = b.stage;
@@ -1631,20 +1631,20 @@ export class Renderer {
     const hover = state.hoverId === b.id && !locked;
     g.beginPath();
     g.arc(b.x + b.w / 2, 282, 17, 0, Math.PI * 2);
-    g.fillStyle = beaten ? '#64e0b2' : locked ? '#33566e' : GOLD;
+    g.fillStyle = beaten ? '#4fb3ff' : locked ? '#2a5d96' : ACCENT;
     g.fill();
-    label(g, beaten ? '✓' : locked ? '🔒' : `${i + 1}`, b.x + b.w / 2, 289, '#17334a', beaten || !locked ? 16 : 12, 'center', 800);
+    label(g, beaten ? '✓' : locked ? '🔒' : `${i + 1}`, b.x + b.w / 2, 289, '#123763', beaten || !locked ? 16 : 12, 'center', 800);
     if (i < SKIPS.length - 1) {
-      label(g, '›', b.x + b.w + 9, 290, 'rgba(255,196,64,0.8)', 26, 'center', 800);
+      label(g, '›', b.x + b.w + 9, 290, 'rgba(255,138,42,0.8)', 26, 'center', 800);
     }
     roundRect(g, b.x, b.y, b.w, b.h, 16);
     const grad = g.createLinearGradient(0, b.y, 0, b.y + b.h);
-    grad.addColorStop(0, locked ? 'rgba(10,30,48,0.94)' : 'rgba(20,58,84,0.96)');
-    grad.addColorStop(1, 'rgba(8,26,42,0.96)');
+    grad.addColorStop(0, locked ? 'rgba(10,32,68,0.94)' : 'rgba(20,62,112,0.96)');
+    grad.addColorStop(1, 'rgba(10,32,68,0.96)');
     g.fillStyle = grad;
     g.fill();
-    g.strokeStyle = beaten ? 'rgba(100,224,178,0.85)' : locked ? 'rgba(140,205,238,0.25)'
-      : hover || b.active ? GOLD : 'rgba(140,205,238,0.45)';
+    g.strokeStyle = beaten ? 'rgba(79,179,255,0.85)' : locked ? 'rgba(140,200,245,0.25)'
+      : hover || b.active ? ACCENT : 'rgba(140,200,245,0.45)';
     g.lineWidth = b.active && !locked ? 3 : 1.6;
     g.stroke();
     // Venue scenery banner inside the card.
@@ -1652,8 +1652,8 @@ export class Renderer {
     roundRect(g, b.x + 12, b.y + 12, b.w - 24, 74, 10);
     g.clip();
     const bannerGrad = g.createLinearGradient(0, b.y, 0, b.y + 86);
-    bannerGrad.addColorStop(0, '#0d2c42');
-    bannerGrad.addColorStop(1, '#123a52');
+    bannerGrad.addColorStop(0, '#0e2c55');
+    bannerGrad.addColorStop(1, '#14406e');
     g.fillStyle = bannerGrad;
     g.fillRect(b.x + 12, b.y + 12, b.w - 24, 74);
     this.drawScenery(g, venue.scenery, b.x + 12, b.y + 86, b.w - 24, state.time, venue.accent);
@@ -1663,12 +1663,12 @@ export class Renderer {
     // Skip portrait medallion + identity.
     g.beginPath();
     g.arc(b.x + 40, b.y + 164, 24, 0, Math.PI * 2);
-    g.fillStyle = locked ? 'rgba(120,190,225,0.18)' : skip.accent;
+    g.fillStyle = locked ? 'rgba(110,185,240,0.18)' : skip.accent;
     g.fill();
-    label(g, locked ? '?' : skip.short[0], b.x + 40, b.y + 173, '#17334a', 22, 'center', 800);
+    label(g, locked ? '?' : skip.short[0], b.x + 40, b.y + 173, '#123763', 22, 'center', 800);
     label(g, skip.name, b.x + 74, b.y + 158, locked ? DIM : INK, 17, 'left', 800);
     label(g, skip.title, b.x + 74, b.y + 178, skip.accent, 12.5, 'left', 700);
-    label(g, skip.styleLabel, b.x + 20, b.y + 208, '#ffe1a0', 13.5, 'left', 750);
+    label(g, skip.styleLabel, b.x + 20, b.y + 208, '#ffc79a', 13.5, 'left', 750);
     wrapText(g, skip.blurb, b.x + 20, b.y + 228, b.w - 40, 17, DIM, 12.5, 600);
     const stats = [
       ['GUARD', skip.guard],
@@ -1679,7 +1679,7 @@ export class Renderer {
       const y = b.y + 260 + k * 19;
       label(g, name, b.x + 20, y + 4, DIM, 10.5, 'left', 800);
       roundRect(g, b.x + 92, y - 6, 128, 9, 4.5);
-      g.fillStyle = 'rgba(120,190,225,0.22)';
+      g.fillStyle = 'rgba(110,185,240,0.22)';
       g.fill();
       roundRect(g, b.x + 92, y - 6, Math.max(9, 128 * v), 9, 4.5);
       g.fillStyle = skip.accent;
@@ -1687,7 +1687,7 @@ export class Renderer {
       label(g, `${Math.round(v * 100)}%`, b.x + b.w - 18, y + 4, INK, 11.5, 'right', 800);
     });
     label(g, locked ? `🔒 Beat ${SKIPS[i - 1].short} to unlock` : beaten ? '✓ BEATEN — play again' : '▶ PLAY THIS STAGE', b.x + b.w / 2, b.y + b.h - 14,
-    beaten ? '#8ff5d2' : locked ? DIM : GOLD, 13.5, 'center', 800);
+    beaten ? '#8fd8ff' : locked ? DIM : ACCENT, 13.5, 'center', 800);
   }
   // Procedural venue scenery along a baseline: fjord peaks and flags,
   // harbour lighthouse, lantern village, colosseum crowd. Used in the tour
@@ -1706,13 +1706,13 @@ export class Renderer {
       }
       g.lineTo(x + w, baseY);
       g.closePath();
-      g.fillStyle = kind === 'fjord' ? '#173c56' : '#1d3350';
+      g.fillStyle = kind === 'fjord' ? '#16457a' : '#143763';
       g.fill();
     }
     if (kind === 'harbor') {
       // Lighthouse with a sweeping beam.
       const lx = x + w * 0.78;
-      g.fillStyle = '#e8f2f6';
+      g.fillStyle = '#e6f3ff';
       g.beginPath();
       g.moveTo(lx - 9, baseY);
       g.lineTo(lx - 6, baseY - 52);
@@ -1720,15 +1720,15 @@ export class Renderer {
       g.lineTo(lx + 9, baseY);
       g.closePath();
       g.fill();
-      g.fillStyle = '#d64550';
+      g.fillStyle = '#e23b3b';
       g.fillRect(lx - 7.5, baseY - 40, 15, 9);
       g.fillRect(lx - 8.5, baseY - 20, 17, 9);
-      g.fillStyle = '#17334a';
+      g.fillStyle = '#123763';
       g.fillRect(lx - 6, baseY - 60, 12, 8);
       const beam = Math.sin(time * 0.7) * 0.35;
       const grad = g.createLinearGradient(lx, baseY - 56, lx - 150, baseY - 56 + beam * 90);
-      grad.addColorStop(0, 'rgba(255,230,160,0.5)');
-      grad.addColorStop(1, 'rgba(255,230,160,0)');
+      grad.addColorStop(0, 'rgba(255,214,170,0.5)');
+      grad.addColorStop(1, 'rgba(255,214,170,0)');
       g.fillStyle = grad;
       g.beginPath();
       g.moveTo(lx - 4, baseY - 56);
@@ -1739,16 +1739,16 @@ export class Renderer {
       const rng = makeRng(99);
       for (let hx = x + 8; hx < x + w * 0.62; hx += 30) {
         const hh = 16 + rng() * 14;
-        g.fillStyle = '#14334a';
+        g.fillStyle = '#123763';
         g.fillRect(hx, baseY - hh, 24, hh);
         g.beginPath();
         g.moveTo(hx - 2, baseY - hh);
         g.lineTo(hx + 12, baseY - hh - 9);
         g.lineTo(hx + 26, baseY - hh);
         g.closePath();
-        g.fillStyle = '#0d2436';
+        g.fillStyle = '#0c2650';
         g.fill();
-        g.fillStyle = 'rgba(255,205,110,0.95)';
+        g.fillStyle = 'rgba(255,185,120,0.95)';
         g.fillRect(hx + 5, baseY - hh + 6, 5, 6);
         g.fillRect(hx + 14, baseY - hh + 6, 5, 6);
       }
@@ -1757,14 +1757,14 @@ export class Renderer {
       const rng = makeRng(55);
       for (let hx = x + 4; hx < x + w - 20; hx += 36) {
         const hh = 15 + rng() * 16;
-        g.fillStyle = '#1a2c44';
+        g.fillStyle = '#122e57';
         g.fillRect(hx, baseY - hh, 28, hh);
         g.beginPath();
         g.moveTo(hx - 3, baseY - hh);
         g.lineTo(hx + 14, baseY - hh - 11);
         g.lineTo(hx + 31, baseY - hh);
         g.closePath();
-        g.fillStyle = '#e8f2f6';
+        g.fillStyle = '#e6f3ff';
         g.fill();
         g.fillStyle = 'rgba(255,190,120,0.95)';
         g.fillRect(hx + 6, baseY - hh + 6, 6, 7);
@@ -1782,7 +1782,7 @@ export class Renderer {
         g.fill();
         g.beginPath();
         g.arc(lx, ly, 3.4, 0, Math.PI * 2);
-        g.fillStyle = i % 2 ? '#ffb454' : '#ff9ecb';
+        g.fillStyle = i % 2 ? '#ffa04d' : '#ffb37e';
         g.fill();
       }
     }
@@ -1792,11 +1792,11 @@ export class Renderer {
         const bob = Math.sin(time * 3 + cx * 0.4) * 1.6;
         g.beginPath();
         g.arc(cx, baseY - 9 + bob, 4.6, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(8,24,38,0.92)';
+        g.fillStyle = 'rgba(10,32,68,0.92)';
         g.fill();
         g.fillRect(cx - 5, baseY - 5 + bob, 10, 6);
         if (rng() < 0.16) {
-          g.strokeStyle = 'rgba(234,246,251,0.7)';
+          g.strokeStyle = 'rgba(238,247,255,0.7)';
           g.lineWidth = 1.4;
           line(g, cx + 5, baseY - 6 + bob, cx + 5, baseY - 24 + bob);
           g.beginPath();
@@ -1804,7 +1804,7 @@ export class Renderer {
           g.lineTo(cx + 16, baseY - 20 + bob + Math.sin(time * 6 + cx) * 1.5);
           g.lineTo(cx + 5, baseY - 16 + bob);
           g.closePath();
-          g.fillStyle = accent || GOLD;
+          g.fillStyle = accent || ACCENT;
           g.fill();
         }
       }
@@ -1822,8 +1822,8 @@ export class Renderer {
     g.rect(40, y0, 1028, y1 - y0);
     g.clip();
     const grad = g.createLinearGradient(0, y0, 0, y1);
-    grad.addColorStop(0, 'rgba(10,34,54,0.92)');
-    grad.addColorStop(1, 'rgba(16,52,76,0.92)');
+    grad.addColorStop(0, 'rgba(10,34,72,0.92)');
+    grad.addColorStop(1, 'rgba(16,54,104,0.92)');
     g.fillStyle = grad;
     g.fillRect(40, y0, 1028, y1 - y0);
     this.drawScenery(g, venue.scenery, 40, y1, 1028, state.time, venue.accent);
@@ -1834,12 +1834,12 @@ export class Renderer {
     g.font = `800 13px ${FONT}`;
     const tw = g.measureText(sign).width + 34;
     roundRect(g, 554 - tw / 2, y0 + 2, tw, 19, 9);
-    g.fillStyle = 'rgba(6,22,36,0.88)';
+    g.fillStyle = 'rgba(10,32,68,0.88)';
     g.fill();
     g.strokeStyle = venue.accent;
     g.lineWidth = 1.3;
     g.stroke();
-    label(g, sign, 554, y0 + 16, '#eaf6fb', 13, 'center', 800);
+    label(g, sign, 554, y0 + 16, '#eef7ff', 13, 'center', 800);
     g.restore();
   }
   // Aurora storm over the sheet: charged particles streaming diagonally,
@@ -1857,19 +1857,19 @@ export class Renderer {
       const x = SHEET.left + ((seedX + t * speed) % (SHEET.width + 160)) - 80;
       const y = SHEET.top + ((seedY + t * speed * 0.42) % (SHEET.bottom - SHEET.top + 60)) - 30;
       const len = 12 + rng() * 22;
-      g.strokeStyle = i % 3 === 0 ? 'rgba(190,120,255,0.55)'
-        : i % 3 === 1 ? 'rgba(64,224,178,0.6)' : 'rgba(140,230,255,0.55)';
+      g.strokeStyle = i % 3 === 0 ? 'rgba(255,138,42,0.55)'
+        : i % 3 === 1 ? 'rgba(64,170,255,0.6)' : 'rgba(140,215,255,0.55)';
       g.lineWidth = 2;
       g.lineCap = 'round';
       line(g, x, y, x - len, y - len * 0.42);
       if (i % 5 === 0) {
         g.beginPath();
         g.arc(x, y, 2.4, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(234,255,246,0.9)';
+        g.fillStyle = 'rgba(234,246,255,0.9)';
         g.fill();
       }
     }
-    g.strokeStyle = `rgba(100,255,200,${0.5 + 0.3 * Math.sin(t * 6)})`;
+    g.strokeStyle = `rgba(120,205,255,${0.5 + 0.3 * Math.sin(t * 6)})`;
     g.lineWidth = 3;
     g.strokeRect(SHEET.left + 2, SHEET.top + 2, SHEET.width - 4, SHEET.bottom - SHEET.top - 4);
     g.restore();
@@ -1880,19 +1880,19 @@ export class Renderer {
     g.font = `800 15px ${FONT}`;
     const tw = g.measureText(text).width + 44;
     roundRect(g, 554 - tw / 2, SHEET.top + 10, tw, 30, 15);
-    g.fillStyle = `rgba(6,40,34,${0.82 * pulse + 0.1})`;
+    g.fillStyle = `rgba(8,32,68,${0.82 * pulse + 0.1})`;
     g.fill();
-    g.strokeStyle = '#64e0b2';
+    g.strokeStyle = '#4fb3ff';
     g.lineWidth = 2;
     g.stroke();
-    label(g, text, 554, SHEET.top + 30, '#c8ffe9', 15, 'center', 800);
+    label(g, text, 554, SHEET.top + 30, '#d6f0ff', 15, 'center', 800);
   }
   // Live commentary ticker along the bottom bar: newest events scroll by,
   // each one a real game event (takeout, steal, hammer, counting, storm).
   drawTicker(g, state) {
     const items = state.ticker && state.ticker.length
       ? state.ticker : ['🎙 Aurora House Curling — live commentary'];
-    label(g, '🎙 LIVE', 62, 785, '#64e0b2', 12.5, 'left', 800);
+    label(g, '🎙 LIVE', 62, 785, '#4fb3ff', 12.5, 'left', 800);
     g.save();
     g.beginPath();
     g.rect(128, 772, 1116, 20);
@@ -1903,25 +1903,25 @@ export class Renderer {
     const age = Math.max(0, state.time - (state.tickerBorn || 0) - 1.4);
     const span = tw + 500;
     const offset = tw > 1080 ? (age * 52) % span : 0;
-    label(g, text, 134 - offset, 785, '#cfeaf5', 13.5, 'left', 650);
-    if (offset > 0) label(g, text, 134 - offset + span, 785, '#cfeaf5', 13.5, 'left', 650);
+    label(g, text, 134 - offset, 785, '#d8efff', 13.5, 'left', 650);
+    if (offset > 0) label(g, text, 134 - offset + span, 785, '#d8efff', 13.5, 'left', 650);
     g.restore();
   }
   drawCoverOverlay(g, state) {
     g.save();
     roundRect(g, 66, 186, 672, 148, 18);
     const grad = g.createLinearGradient(66, 186, 66, 334);
-    grad.addColorStop(0, 'rgba(5,22,38,0.88)');
-    grad.addColorStop(1, 'rgba(5,22,38,0.72)');
+    grad.addColorStop(0, 'rgba(10,32,68,0.88)');
+    grad.addColorStop(1, 'rgba(10,32,68,0.72)');
     g.fillStyle = grad;
     g.fill();
-    g.strokeStyle = 'rgba(100,224,178,0.75)';
+    g.strokeStyle = 'rgba(79,179,255,0.75)';
     g.lineWidth = 2;
     g.stroke();
     label(g, 'AURORA HOUSE CURLING', 96, 240, INK, 44, 'left', 800);
-    label(g, 'CHAMPIONSHIP TOUR', 97, 272, '#7fe3f0', 24, 'left', 800);
-    label(g, '4 rival skips · 4 venues · storm ends · 6 trials · your own skip name', 97, 302, '#ffe1a0', 17.5, 'left', 750);
-    label(g, '🧹 Both teams sweep — hold to scrub it home · guided weight control', 97, 326, '#cfeaf5', 14.5, 'left', 650);
+    label(g, 'CHAMPIONSHIP TOUR', 97, 272, '#7fc4ff', 24, 'left', 800);
+    label(g, '4 rival skips · 4 venues · storm ends · 6 trials · your own skip name', 97, 302, '#ffc79a', 17.5, 'left', 750);
+    label(g, '🧹 Both teams sweep — hold to scrub it home · guided weight control', 97, 326, '#d8efff', 14.5, 'left', 650);
     g.restore();
   }
   drawTrophy(g, cx, cy, scale = 1) {
@@ -1929,10 +1929,10 @@ export class Renderer {
     g.translate(cx, cy);
     g.scale(scale, scale);
     const gold = g.createLinearGradient(-34, -44, 34, 30);
-    gold.addColorStop(0, '#ffe9a8');
-    gold.addColorStop(0.5, '#ffc440');
-    gold.addColorStop(1, '#d99413');
-    g.strokeStyle = '#e0a51f';
+    gold.addColorStop(0, '#ffd0a3');
+    gold.addColorStop(0.5, '#ff8a2a');
+    gold.addColorStop(1, '#e56f14');
+    g.strokeStyle = '#f07d1a';
     g.lineWidth = 7;
     g.beginPath();
     g.arc(-38, -22, 17, Math.PI * 0.4, Math.PI * 1.55);
@@ -1949,22 +1949,22 @@ export class Renderer {
     g.closePath();
     g.fillStyle = gold;
     g.fill();
-    g.strokeStyle = 'rgba(140,90,10,0.65)';
+    g.strokeStyle = 'rgba(150,80,10,0.65)';
     g.lineWidth = 2;
     g.stroke();
-    label(g, '★', 0, -12, '#8a5a00', 26, 'center', 800);
+    label(g, '★', 0, -12, '#5c2e00', 26, 'center', 800);
     g.fillStyle = gold;
     g.fillRect(-6, 16, 12, 16);
     roundRect(g, -24, 32, 48, 10, 4);
     g.fill();
     g.strokeRect(-24, 32, 48, 10);
     for (const [sx, sy] of [[-52, -44], [54, -38], [44, 8], [-48, 2]]) {
-      label(g, '✦', sx, sy, '#ffe9a8', 16, 'center', 800);
+      label(g, '✦', sx, sy, '#ffd0a3', 16, 'center', 800);
     }
     g.restore();
   }
   drawHelp(g, state) {
-    g.fillStyle = 'rgba(5,18,30,0.72)';
+    g.fillStyle = 'rgba(10,32,68,0.72)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 270, 92, 740, 620);
     label(g, 'HOW TO PLAY', 640, 146, INK, 30, 'center', 800);
@@ -1999,7 +1999,7 @@ export class Renderer {
     ];
     rows.forEach(([head, text], i) => {
       const y = 186 + i * 24;
-      label(g, head, 326, y, '#7fe3f0', 15, 'left', 800);
+      label(g, head, 326, y, '#7fc4ff', 15, 'left', 800);
       label(g, text, 440, y, INK, 15, 'left', 550);
     });
     for (const b of state.buttons.filter((b) => b.group === 'help')) {
@@ -2007,7 +2007,7 @@ export class Renderer {
     }
   }
   drawPaused(g) {
-    g.fillStyle = 'rgba(5,18,30,0.5)';
+    g.fillStyle = 'rgba(10,32,68,0.5)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     label(g, 'PAUSED', 640, 410, INK, 44, 'center', 800);
     label(g, 'Press P to resume', 640, 446, DIM, 16, 'center', 600);
@@ -2025,11 +2025,11 @@ export function roundRect(g, x, y, w, h, r) {
 function panel(g, x, y, w, h) {
   roundRect(g, x, y, w, h, 16);
   const grad = g.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, 'rgba(18,48,72,0.94)');
-  grad.addColorStop(1, 'rgba(10,32,52,0.94)');
+  grad.addColorStop(0, 'rgba(14,42,82,0.94)');
+  grad.addColorStop(1, 'rgba(10,32,68,0.94)');
   g.fillStyle = grad;
   g.fill();
-  g.strokeStyle = 'rgba(140,205,238,0.35)';
+  g.strokeStyle = 'rgba(140,200,245,0.35)';
   g.lineWidth = 1.6;
   g.stroke();
 }
@@ -2068,12 +2068,12 @@ function drawHammer(g, x, y) {
   g.save();
   g.translate(x, y);
   g.rotate(-0.6);
-  g.fillStyle = '#c98d4b';
+  g.fillStyle = '#c97a3b';
   g.fillRect(-2.4, -2, 4.8, 15);
   roundRect(g, -9, -10, 18, 9, 3);
-  g.fillStyle = '#d7e6ee';
+  g.fillStyle = '#d3e7fa';
   g.fill();
-  g.strokeStyle = 'rgba(23,51,74,0.6)';
+  g.strokeStyle = 'rgba(14,42,82,0.6)';
   g.lineWidth = 1;
   g.stroke();
   g.restore();

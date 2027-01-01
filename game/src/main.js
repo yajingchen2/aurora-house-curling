@@ -667,8 +667,8 @@ class Game {
   }
   celebrate(x, y, team) {
     const colours = team === 0
-      ? ['#ffb454', '#e5484d', '#ffe1a0', '#64e0b2']
-      : ['#7fe3f0', '#1f9db4', '#bfefff', '#be78ff'];
+      ? ['#ffa04d', '#e83a3a', '#ffc79a', '#4fb3ff']
+      : ['#7fc4ff', '#1e7fd9', '#c4e9ff', '#ff8a2a'];
     for (let i = 0; i < 90; i++) {
       const a = this.rng() * Math.PI * 2;
       const v = 40 + this.rng() * 190;
@@ -705,7 +705,7 @@ class Game {
         x, y,
         vx: Math.cos(a) * v, vy: Math.sin(a) * v,
         life: 0.45 + this.rng() * (0.4 + 0.5 * strength),
-        colour: i % 4 === 0 ? '#ffd97a' : i % 4 === 1 ? TEAMS[team].accent : '#ffffff',
+        colour: i % 4 === 0 ? '#ffb37e' : i % 4 === 1 ? TEAMS[team].accent : '#ffffff',
         size: 1.5 + this.rng() * (1.6 + 1.8 * strength),
       });
     }
@@ -718,7 +718,7 @@ class Game {
         x, y,
         vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40,
         life: 0.5 + this.rng() * 0.6, maxLife: 1.1,
-        colour: i % 3 ? '#eaf7ff' : '#bfe6f5',
+        colour: i % 3 ? '#eaf6ff' : '#bfe0ff',
         size: 2 + this.rng() * 3, gravity: 170,
       });
     }
@@ -898,7 +898,7 @@ class Game {
                 vx: -Math.cos(angle) * 30 - Math.sin(angle) * side * (50 + power * 90) + (this.rng() - 0.5) * 70,
                 vy: -Math.sin(angle) * 30 + Math.cos(angle) * side * (50 + power * 90) + (this.rng() - 0.5) * 70,
                 life: 0.4 + this.rng() * 0.45, maxLife: 0.85,
-                colour: k ? '#ffffff' : '#cfeeff', size: 1.6 + this.rng() * 2.6, gravity: 60,
+                colour: k ? '#ffffff' : '#cfe9ff', size: 1.6 + this.rng() * 2.6, gravity: 60,
               });
             }
           }
@@ -1327,7 +1327,7 @@ class Game {
           x: runner.x + 36 + (this.rng() - 0.5) * 46,
           y: runner.y - 8 + side * (10 + this.rng() * 30),
           vx: -40 - this.rng() * 80, vy: side * (30 + this.rng() * 80),
-          life: 0.7, maxLife: 0.85, colour: i % 3 ? '#ffffff' : '#cfeeff',
+          life: 0.7, maxLife: 0.85, colour: i % 3 ? '#ffffff' : '#cfe9ff',
           size: 1.8 + this.rng() * 2.6, gravity: 60,
         });
       }
@@ -1511,7 +1511,7 @@ function sparksAt(x, y, rng) {
       x: x + Math.cos(a) * v * 0.09, y: y + Math.sin(a) * v * 0.09,
       vx: Math.cos(a) * v, vy: Math.sin(a) * v,
       life: 0.5 + rng() * 0.7,
-      colour: i % 4 === 0 ? '#ffd97a' : i % 4 === 1 ? '#ffb454' : '#ffffff',
+      colour: i % 4 === 0 ? '#ffb37e' : i % 4 === 1 ? '#ffa04d' : '#ffffff',
       size: 1.8 + rng() * 2.6,
     };
   });
