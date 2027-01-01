@@ -9,16 +9,16 @@
 // A coin toss decides the hammer at match start (the hammer throws last,
 // and the challenge layout — fresh ice, never the same sheet twice.
 import {
-  DIFFICULTIES, HACK, HOG_LINE_X, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET,
+  DIFFICULTIES, FP_BOX, HACK, HOG_LINE_X, HOUSE, ICE, ICE_CONDITIONS, RIBBON_KINDS, RIVAL, SHEET, THROWER_HIT,
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
-} from './config.js?v=20270102-zh1';
-import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-zh1';
-import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-zh1';
-import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-zh1';
-import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-zh1';
-import { Renderer } from './render.js?v=20270102-zh1';
-import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-zh1';
-import { RinkAudio } from './audio.js?v=20270102-zh1';
+} from './config.js?v=20270102-fp1';
+import { makeStone, predictPath, speedOf, stepStones } from './physics.js?v=20270102-fp1';
+import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js?v=20270102-fp1';
+import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js?v=20270102-fp1';
+import { SKIPS, STORM, VENUES } from './tour.js?v=20270102-fp1';
+import { Renderer } from './render.js?v=20270102-fp1';
+import { t, dataText, LINES_ZH } from './i18n.js?v=20270102-fp1';
+import { RinkAudio } from './audio.js?v=20270102-fp1';
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;
@@ -96,6 +96,10 @@ class Game {
     this.editingName = null;   // legacy mirror of namePrompt.active
     this.namePrompt = null;    // centred ENTER YOUR NAME modal, after PLAY
     this.touchMode = false;    // hint wording switches after first touch
+    // First-person delivery cam (picture-in-picture, top-left): click the
+    // thrower to toggle, click the box to close. Purely a view — physics,
+    // balance and scoring never read it.
+    this.fpCam = { open: false, heading: 0, releasedAt: -9, linger: null, lingerUntil: 0 };
     this.guide = null;         // first-match how-to overlay { until }
     this.mouse = { x: HOUSE.x, y: HOUSE.y, down: false };
     this.spaceDown = false;
@@ -302,6 +306,8 @@ class Game {
     return `${this.storm ? `${this.L('stormWord')} · ` : ''}${cond}${names ? ` · ${names}` : ''}`;
   }
   toTitle() {
+    this.fpCam.open = false;
+    this.fpCam.linger = null;
     this.namePrompt = null;
     this.editingName = null;
     this.phase = 'splash';   // opening screen: start / language / intro
@@ -493,6 +499,9 @@ class Game {
     this.thrown[team]++;
     if (this.mode === 'challenge' && team === 0) this.challenge.mine.push(stone);
     this.sliding = { stone, team, sweeping: false, sweepPower: 0, scratchClock: 0, trailClock: 0, aiSweepClock: 0, chipClock: 0 };
+    this.fpCam.heading = angle;
+    this.fpCam.releasedAt = this.time;
+    this.fpCam.linger = null;
     this.phase = 'sliding';
     this.settleTimer = 0;
     this.recording = { team, clock: 0, frames: [this.snapshot(0, false)] };
@@ -538,6 +547,10 @@ class Game {
   }
   finishStone() {
     const { stone, team } = this.sliding;
+    if (this.fpCam.open) {
+      this.fpCam.linger = { x: stone.x, y: stone.y, team, heading: this.fpCam.heading };
+      this.fpCam.lingerUntil = this.time + 1.4;
+    }
     audio.hush();
     this.sliding = null;
     if (this.recording) {
@@ -856,6 +869,14 @@ class Game {
     }
     if (this.phase === 'sliding' && this.sliding) {
       const { stone, team } = this.sliding;
+      if (speedOf(stone) > 24) {
+        // First-person cam heading eases after the stone, never snaps.
+        const want = Math.atan2(stone.vy, stone.vx);
+        let diff = want - this.fpCam.heading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.fpCam.heading += diff * Math.min(1, dt * 3.2);
+      }
       if (this.isHuman(team)) {
         this.sliding.sweeping = (this.mouse.down || this.spaceDown) && speedOf(stone) > 30;
       } else {
@@ -1241,6 +1262,7 @@ class Game {
       suggestion: this.suggestion(),
       predictedCounting: this.predictedCounting,
       camera: this.camera,
+      fpCam: this.fpCam,
       replay: this.replay,
       replayFrame: this.replayFrame(),
       hasReplay: !!this.lastReplay,
@@ -1372,7 +1394,7 @@ class Game {
           size: 1.8 + this.rng() * 2.6, gravity: 60,
         });
       }
-      this.coverOverlay = true;
+      this.coverOverlay = true; // fp cam shows on the aim shot; cover title owns this frame
       this.camera = { scale: 1, x: 548, y: SHEET.centerY };
       return;
     }
@@ -1429,6 +1451,8 @@ class Game {
       this.aim.charging = true;
       this.aim.call = 'draw';
       this.phase = 'charge';
+      this.fpCam.open = true;
+      this.fpCam.heading = Math.atan2(this.aim.broom.y - HACK.y, this.aim.broom.x - HACK.x);
       this.rivalLine = SKIPS[3].lines.start[1];
       this.instruction = '⚡ Storm ice — friction ×0.88, curl ×1.35. Ride the cold ribbon home.';
       setTicker([
@@ -1573,13 +1597,22 @@ function toLogical(event) {
 function buttonAt(x, y) {
   return game.buttons().find((b) => !b.disabled && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
 }
+const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+const fpPhases = ['aim', 'charge', 'aiAim', 'sliding'];
+function toggleFpCam(open) {
+  game.fpCam.open = open;
+  if (!open) game.fpCam.linger = null;
+  announce(game.L(open ? 'fpOn' : 'fpOff'));
+}
 canvas.addEventListener('pointermove', (event) => {
   const p = toLogical(event);
   game.mouse.x = p.x;
   game.mouse.y = p.y;
   const b = buttonAt(p.x, p.y);
   game.hoverId = b ? b.id : null;
-  canvas.style.cursor = b ? 'pointer' : 'crosshair';
+  const fpHover = fpPhases.includes(game.phase)
+    && ((game.fpCam.open && inRect(p, FP_BOX)) || (game.phase === 'aim' && inRect(p, THROWER_HIT)));
+  canvas.style.cursor = b || fpHover ? 'pointer' : 'crosshair';
   if (game.phase === 'aim' || game.phase === 'charge') {
     game.aim.broom = {
       x: clamp(p.x, 300, SHEET.right - 8),
@@ -1597,6 +1630,21 @@ canvas.addEventListener('pointerdown', (event) => {
     if (!gb || gb.id !== 'guide-close') { game.dismissGuide(); game.mouse.down = false; return; }
   }
   const p = toLogical(event);
+  // First-person cam: click the box to close it, click your thrower to
+  // open/close it. Neither press may start a charge (or a sweep), so the
+  // mouse is marked up and the press is swallowed here.
+  if (fpPhases.includes(game.phase) && !game.namePrompt && !game.paused && !game.showHelp) {
+    if (game.fpCam.open && inRect(p, FP_BOX)) {
+      toggleFpCam(false);
+      game.mouse.down = false;
+      return;
+    }
+    if (game.phase === 'aim' && inRect(p, THROWER_HIT)) {
+      toggleFpCam(!game.fpCam.open);
+      game.mouse.down = false;
+      return;
+    }
+  }
   game.mouse.down = true;
   const b = buttonAt(p.x, p.y);
   if (b) {
@@ -1671,6 +1719,7 @@ window.addEventListener('keydown', (event) => {
   else if (key === 'h') game.showHelp = !game.showHelp;
   else if (key === 'r') game.pressButton('restart');
   else if (key === 'v') game.pressButton('replay');
+  else if (key === 'f' && fpPhases.includes(game.phase)) toggleFpCam(!game.fpCam.open);
   else if (key === 'escape') {
     if (game.phase === 'replay') game.endReplay();
     else if (game.showHelp) game.showHelp = false;

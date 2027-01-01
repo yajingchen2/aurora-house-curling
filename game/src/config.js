@@ -19,6 +19,12 @@ export const BACK_LINE_X = HOUSE.x + HOUSE.rings[0];
 export const TEE_LINE_X = HOUSE.x;
 export const CENTER_LINE_Y = SHEET.centerY;
 export const STONE_RADIUS = 17;
+// First-person delivery cam: picture-in-picture box, top-left of the sheet
+// (below the scoreboard, clear of the score/hammer core). Clicking the
+// thrower toggles it; clicking the box closes it.
+export const FP_BOX = { x: 48, y: 146, w: 348, h: 208 };
+// Generous hit area around the thrower figure at the hack (aim phase).
+export const THROWER_HIT = { x: 24, y: 372, w: 168, h: 156 };
 export const STONES_PER_TEAM = 6;
 export const TEAMS = [
   {
