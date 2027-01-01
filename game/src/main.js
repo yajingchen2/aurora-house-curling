@@ -13,7 +13,7 @@ import {
   STONES_PER_TEAM, TEAMS, VIEW, WEIGHT_CALLS, clamp, makeRng,
 } from './config.js';
 import { makeStone, predictPath, speedOf, stepStones } from './physics.js';
-import { chooseShot, countingStones, planDelivery } from './ai.js';
+import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js';
 import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js';
 import { SKIPS, STORM, VENUES } from './tour.js';
 import { Renderer } from './render.js';
@@ -394,7 +394,7 @@ class Game {
       const difficulty = this.rivalDifficulty();
       const stonesLeft = STONES_PER_TEAM - this.thrown[1];
       const shot = chooseShot(this.stones, 1, stonesLeft, this.hammer, this.rng, this.rivalStyle());
-      this.aiPlan = planDelivery(shot, difficulty, this.rng, this.ice.env);
+      this.aiPlan = planDelivery(shot, difficulty, this.rng, this.ice.env, this.stones);
       this.aiBroom = this.aiPlan.broom;
       this.aiTimer = 1.5;
       this.phase = 'aiAim';
@@ -436,7 +436,7 @@ class Game {
     this.settleTimer = 0;
     this.recording = { team, clock: 0, frames: [this.snapshot(0, false)] };
     this.instruction = this.isHuman(team)
-      ? '🧹 HOLD mouse / SPACE / finger NOW to SWEEP — brooms down = farther + straighter!'
+      ? '🧹 Stone running — press & HOLD AGAIN to SWEEP if it looks SHORT (carries it farther + straighter)'
       : `🧹 ${this.displayName(team)} stone running — watch their sweepers work…`;
     audio.ensure();
     audio.release();
@@ -466,6 +466,10 @@ class Game {
     const angle = Math.atan2(this.aim.broom.y - HACK.y, this.aim.broom.x - HACK.x);
     this.aim.predicted = predictPath(this.stones, HACK.x, HACK.y, angle, speed,
       this.aim.spin, false, this.ice.env);
+    // Where full sweeping would carry it — shown as the IF SWEPT marker so
+    // the readout never lies about what the brooms will do.
+    this.aim.predictedSwept = predictPath(this.stones, HACK.x, HACK.y, angle, speed,
+      this.aim.spin, true, this.ice.env);
     const finals = this.aim.predicted.finalStones.map((s, i) => ({
       ...s, team: i === 0 ? this.turnTeam : s.team,
     }));
@@ -770,7 +774,7 @@ class Game {
       return;
     }
     if (this.phase === 'charge' && this.aim.charging) {
-      this.aim.charge += dt * 0.62 * (this.aim.chargeDir || 1);
+      this.aim.charge += dt * 0.5 * (this.aim.chargeDir || 1);
       if (this.aim.charge >= 1) { this.aim.charge = 1; this.aim.chargeDir = -1; }
       if (this.aim.charge <= 0) { this.aim.charge = 0; this.aim.chargeDir = 1; }
       this.updatePrediction();
@@ -788,19 +792,9 @@ class Game {
       } else {
         this.sliding.aiSweepClock -= dt;
         if (this.sliding.aiSweepClock <= 0) {
-          this.sliding.aiSweepClock = 0.3;
-          const skill = this.rivalDifficulty().aiSweepSkill;
-          const predicted = predictPath(this.stones.filter((s) => s !== stone),
-            stone.x, stone.y, Math.atan2(stone.vy, stone.vx), speedOf(stone), stone.spin,
-            false, this.ice.env);
-          const short = predicted.stop.x < this.aiPlan.broom.x - 26 && stone.x < HOUSE.x;
-          const wide = Math.abs(predicted.stop.y - this.aiPlan.broom.y) > 64 && stone.x < HOUSE.x - 60;
-          // Real sweepers are down early and stay down: latch on once the
-          // call is made, and skilled skips call it on most deliveries.
-          const keepGoing = this.sliding.sweeping && stone.x < HOUSE.x - 30;
-          const callIt = (short || wide) && this.rng() < skill + 0.35;
-          const earlyCall = stone.x < HOG_LINE_X && this.rng() < skill * 0.55;
-          this.sliding.sweeping = keepGoing || callIt || earlyCall;
+          this.sliding.aiSweepClock = 0.25;
+          this.sliding.sweeping = shouldSweep(this.stones, stone, this.aiPlan,
+            this.ice.env, this.rivalDifficulty().aiSweepSkill, this.rng);
         }
       }
       // Broom power ramps while sweeping: animation, sound and ice spray
@@ -952,15 +946,15 @@ class Game {
       list.push({ id: 'help', group: 'title', label: 'HOW TO PLAY', x: 70, y: 566, w: 150, h: 62, fontSize: 14 });
       // Skip-name editor: click the field and type, or tap a preset.
       if (this.menuMode === '2p') {
-        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 318, y: 564, w: 168, h: 30, fontSize: 16, active: this.editingName === 'p1' });
-        list.push({ id: 'name-p2', group: 'name', label: this.career.names.p2, x: 592, y: 564, w: 168, h: 30, fontSize: 16, active: this.editingName === 'p2' });
+        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 248, y: 562, w: 292, h: 44, fontSize: 22, active: this.editingName === 'p1' });
+        list.push({ id: 'name-p2', group: 'name', label: this.career.names.p2, x: 556, y: 562, w: 292, h: 44, fontSize: 22, active: this.editingName === 'p2' });
       } else {
-        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 318, y: 564, w: 220, h: 30, fontSize: 17, active: this.editingName === 'p1' });
+        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 248, y: 562, w: 600, h: 44, fontSize: 24, active: this.editingName === 'p1' });
       }
       PRESET_NAMES.forEach((name, i) => {
         list.push({
           id: `preset-${name}`, group: 'preset', label: name,
-          x: 248 + i * 100, y: 600, w: 92, h: 26, fontSize: 12.5,
+          x: 248 + i * 122, y: 614, w: 112, h: 34, fontSize: 15,
           active: this.career.names[this.editingName || 'p1'] === name,
         });
       });

@@ -421,6 +421,17 @@ export class Renderer {
       g.fillStyle = predicted.hit ? '#d64550' : '#106e5a';
       g.fill();
       label(g, 'STOPS HERE', stop.x, stop.y - STONE_RADIUS - 12, '#0d5c4c', 11, 'center', 800);
+      const sweptStop = state.aim.predictedSwept && state.aim.predictedSwept.stop;
+      if (sweptStop && Math.hypot(sweptStop.x - stop.x, sweptStop.y - stop.y) > 24) {
+        g.beginPath();
+        g.arc(sweptStop.x, sweptStop.y, STONE_RADIUS + 1, 0, Math.PI * 2);
+        g.setLineDash([5, 5]);
+        g.strokeStyle = 'rgba(214,140,30,0.95)';
+        g.lineWidth = 2.4;
+        g.stroke();
+        g.setLineDash([]);
+        label(g, '🧹 IF SWEPT', sweptStop.x, sweptStop.y + STONE_RADIUS + 16, '#9a5b00', 11, 'center', 800);
+      }
       if (predicted.hitPoint) {
         const hp = predicted.hitPoint;
         g.strokeStyle = '#d64550';
@@ -988,9 +999,14 @@ export class Renderer {
     // Skip-name editor + career, beside the play button.
     const career = state.career;
     const totalStars = Object.values(career.stars).reduce((a, b) => a + b, 0);
-    panel(g, 232, 556, 632, 78);
-    label(g, state.menuMode === '2p' ? 'P1 NAME' : 'YOUR SKIP NAME', 248, 584, '#7fe3f0', 12.5, 'left', 800);
-    if (state.menuMode === '2p') label(g, 'P2 NAME', 522, 584, '#7fe3f0', 12.5, 'left', 800);
+    panel(g, 232, 520, 632, 136);
+    g.strokeStyle = 'rgba(255,196,64,0.85)';
+    g.lineWidth = 2.4;
+    roundRect(g, 232, 520, 632, 136, 16);
+    g.stroke();
+    label(g, state.menuMode === '2p' ? '✏ PLAYER NAMES 玩家名字' : '✏ YOUR NAME 你的名字', 248, 550, GOLD, 21, 'left', 800);
+    label(g, state.editingName ? 'typing… Enter = done 正在输入' : '👆 click the box & type 点这里打字，或点下面的名字',
+      848, 550, '#cfeaf5', 13.5, 'right', 700);
     for (const b of state.buttons.filter((b) => b.group === 'name')) {
       const editing = state.editingName === b.id.slice(5);
       roundRect(g, b.x, b.y, b.w, b.h, 9);
@@ -1000,26 +1016,27 @@ export class Renderer {
       g.lineWidth = editing ? 2.4 : 1.4;
       g.stroke();
       const shown = b.label || '—';
-      label(g, shown, b.x + 14, b.y + 21, INK, 17, 'left', 800);
+      label(g, shown, b.x + 16, b.y + 31, INK, 23, 'left', 800);
+      if (!editing) {
+        label(g, '✏ click to type', b.x + b.w - 14, b.y + 29, DIM, 13, 'right', 700);
+      }
       if (editing && Math.sin(t * 6) > 0) {
-        g.font = `800 17px ${FONT}`;
+        g.font = `800 23px ${FONT}`;
         const tw = g.measureText(shown === '—' ? '' : shown).width;
-        label(g, '▌', b.x + 16 + tw, b.y + 21, GOLD, 17, 'left', 800);
+        label(g, '▌', b.x + 18 + tw, b.y + 31, GOLD, 23, 'left', 800);
       }
     }
-    label(g, state.editingName ? 'type… Enter = done' : 'click & type, or pick:',
-      state.menuMode === '2p' ? 770 : 552, 584, DIM, 12, 'left', 650);
     label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars}/18${career.matches ? ` · ${career.wins}W–${career.losses}L` : ''}`,
-      848, 584, GOLD, 14, 'right', 800);
+      848, 668, GOLD, 13, 'right', 800);
     for (const b of state.buttons.filter((b) => b.group === 'preset')) {
       this.drawButton(g, b, state);
     }
     for (const b of state.buttons.filter((b) => b.id === 'play' || b.id === 'help')) {
       this.drawButton(g, b, state);
     }
-    label(g, '🖱 Aim with mouse · ✊ HOLD to charge (longer = farther) · RELEASE to throw · 🧹 HOLD while sliding to sweep', 640, 672, 'rgba(234,246,251,0.95)', 15, 'center', 750);
+    label(g, '🖱 Aim with mouse · ✊ HOLD to charge (longer = farther) · RELEASE to throw · 🧹 HOLD while sliding to sweep it farther', 640, 684, 'rgba(234,246,251,0.95)', 15, 'center', 750);
     label(g, '⚡ Aurora-storm ends widen the ribbons (friction ×0.88 · curl ×1.35) · live commentary ticker on every sheet',
-      640, 696, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
+      640, 708, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
   }
   drawMountains(g, baseY, colour, height, seedN) {
     const rng = makeRng(seedN * 131);
@@ -1266,7 +1283,7 @@ export class Renderer {
       'A/D spin',
       '✊ HOLD = charge · longer = farther',
       'RELEASE to throw',
-      '🧹 HOLD while sliding = SWEEP farther',
+      '🧹 PRESS & HOLD AGAIN if SHORT = sweep',
     ];
     const active = phase === 'aim' ? 0 : phase === 'charge' ? 2 : phase === 'sliding' ? 4 : -1;
     roundRect(g, 40, 686, 1028, 38, 12);
@@ -1304,8 +1321,8 @@ export class Renderer {
       ['3 · CHARGE', touch ? 'Press & hold: the WEIGHT bar fills. Longer hold =' : 'Hold mouse or SPACE: the WEIGHT bar fills. Longer hold ='],
       ['', 'the stone slides FARTHER. Watch “STOPS HERE” + metres.'],
       ['4 · THROW', 'Release at GUARD / DRAW / RAISE / TAKEOUT weight.'],
-      ['5 · SWEEP 🧹', 'While your stone slides, HOLD again: your sweepers'],
-      ['', 'scrub it farther and straighter. The other team sweeps too!'],
+      ['5 · SWEEP 🧹', 'Stone looking SHORT? Press & HOLD AGAIN while it slides:']
+      ['', 'carry it farther + straighter (see the IF SWEPT ring).'],
     ];
     rows.forEach(([head, text], i) => {
       const y = 286 + i * 34;
@@ -1346,17 +1363,37 @@ export class Renderer {
     const y = 738;
     const w = 520;
     const h = 17;
+    // Call markers move with the ice: on keen/storm ice the DRAW weight is
+    // a shorter hold than on heavy ice, and the meter says so honestly.
+    const friction = (state.ice && state.ice.env && state.ice.env.friction) || 1;
+    const chargeFor = (distance, arrival = 0) => clamp(
+      (Math.sqrt(2 * 56 * friction * distance + arrival * arrival) - 150) / 415, 0.02, 0.98);
+    const calls = [
+      { id: 'guard', label: 'GUARD', at: chargeFor(500) },
+      { id: 'draw', label: 'DRAW', at: chargeFor(736) },
+      { id: 'raise', label: 'RAISE', at: chargeFor(736, 95) },
+      { id: 'takeout', label: 'TAKEOUT', at: chargeFor(736, 175) },
+    ];
     const predicted = state.aim.predicted;
     let readout = 'WEIGHT — hold longer = slides farther';
     if (predicted) {
       const metres = Math.hypot(predicted.stop.x - HACK.x, predicted.stop.y - HACK.y) / 82;
       const weight = state.aim.charging ? state.aim.charge
-        : (WEIGHT_CALLS.find((c) => c.id === state.aim.call)?.at ?? 0);
-      const zone = weight < 0.285 ? 'GUARD' : weight < 0.40 ? 'DRAW' : weight < 0.63 ? 'RAISE' : 'TAKEOUT';
-      readout = `WEIGHT ${Math.round(weight * 100)}% · ${zone} · stops ≈ ${metres.toFixed(1)} m`;
+        : (calls.find((c) => c.id === state.aim.call)?.at ?? 0);
+      const zone = weight < (calls[0].at + calls[1].at) / 2 ? 'GUARD'
+        : weight < (calls[1].at + calls[2].at) / 2 ? 'DRAW'
+        : weight < (calls[2].at + calls[3].at) / 2 ? 'RAISE' : 'TAKEOUT';
+      const swept = state.aim.predictedSwept;
+      const carry = swept
+        ? Math.max(0, (Math.hypot(swept.stop.x - HACK.x, swept.stop.y - HACK.y)
+          - Math.hypot(predicted.stop.x - HACK.x, predicted.stop.y - HACK.y)) / 82)
+        : 0;
+      readout = `WEIGHT ${Math.round(weight * 100)}% · ${zone} · stops ≈ ${metres.toFixed(1)} m`
+        + (carry > 0.3 ? ` · 🧹 swept +${carry.toFixed(1)} m` : '');
     }
     label(g, readout, x, y - 7, '#ffe1a0', 12.5, 'left', 800);
-    const zones = [[0, '#7fb6cc'], [0.285, '#57c785'], [0.40, '#ffc440'], [0.63, '#ff8a5c']];
+    const zones = [[0, '#7fb6cc'], [(calls[0].at + calls[1].at) / 2, '#57c785'],
+      [(calls[1].at + calls[2].at) / 2, '#ffc440'], [(calls[2].at + calls[3].at) / 2, '#ff8a5c']];
     zones.forEach(([from, colour], i) => {
       const to = i + 1 < zones.length ? zones[i + 1][0] : 1;
       g.fillStyle = colour;
@@ -1368,11 +1405,11 @@ export class Renderer {
     g.strokeStyle = 'rgba(220,245,255,0.55)';
     g.lineWidth = 1.4;
     g.stroke();
-    for (const call of WEIGHT_CALLS) {
+    for (const call of calls) {
       const cx = x + call.at * w;
       g.strokeStyle = 'rgba(234,246,251,0.7)';
       line(g, cx, y - 3, cx, y + h + 3);
-      label(g, call.label, cx, y + h + 15, call.id === state.aim.call ? GOLD : DIM, 10, 'center', 700);
+      label(g, call.label, cx, y + h + (call.id === 'raise' ? 27 : 15), call.id === state.aim.call ? GOLD : DIM, 10, 'center', 700);
     }
     const charge = state.aim.charge;
     if (charge > 0) {
@@ -1384,7 +1421,7 @@ export class Renderer {
       g.fillStyle = grad;
       g.fill();
     }
-    const call = WEIGHT_CALLS.find((c) => c.id === state.aim.call);
+    const call = calls.find((c) => c.id === state.aim.call);
     if (call) {
       const cx = x + call.at * w;
       g.beginPath();
@@ -1930,8 +1967,8 @@ export class Renderer {
       ['', 'the HUD shows friction and curl multipliers. Read before throwing.'],
       ['Weight', 'Hold mouse or SPACE: longer hold = stone slides farther.'],
       ['', 'The meter shows % , zone and predicted stop in metres.'],
-      ['Sweep 🧹', 'Hold while your stone runs: sweepers scrub it farther and'],
-      ['', 'straighter, with brush sound and ice spray. AI sweeps too —'],
+      ['Sweep 🧹', 'Hold while your stone runs IF it is short: brooms carry'],
+      ['', 'it farther + straighter. The IF SWEPT ring previews it.'],
       ['', 'listen: your brooms are brighter/left, theirs lower/right.'],
       ['Name', 'Type your own skip name on the menu (or tap a preset);'],
       ['', 'it rides the scoreboard, ticker and trophy. 2P names both.'],

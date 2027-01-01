@@ -82,11 +82,15 @@ accuracy %), venue, ends and lock state before you play a stone.
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and
   out-turn, and a weight meter with named zones guide every delivery.
-- **Your own skip name**: type it on the menu (or tap EMBER / NIILO /
+- **Your own skip name**: a big ✏ YOUR NAME panel on the menu — click the
+  box and type (or tap EMBER / NIILO /
   AURORA / FROST / YAJING); it is remembered locally and rides the big
   scoreboard, the commentary ticker, end summaries and the trophy screen.
   2P names both players.
-- **Both teams sweep, audibly**: hold while your stone runs and your two
+- **Both teams sweep, audibly**: sweeping is a trim, not a launch — it
+  carries a stone ~11% farther and holds its line, so a draw swept the
+  whole way still stops in the house. Hold while your stone runs (best
+  when it looks short; an IF SWEPT ring previews the carry) and your two
   sweepers scrub in fast out-of-phase strokes — polished shine band,
   friction streaks, ice spray and a brush-friction sound that rises with
   broom power. The AI's sweepers work their stone too, lower and to the
@@ -94,7 +98,8 @@ accuracy %), venue, ends and lock state before you play a stone.
 - **Guided weight control**: an always-on step strip (aim → spin → hold
   to charge → release → hold to sweep) lights up the current step, the
   weight meter reads out percent, zone (GUARD/DRAW/RAISE/TAKEOUT) and the
-  predicted stop in metres, and a 10-second how-to card opens your first
+  predicted stop in metres — its call markers move with the ice, so DRAW
+  weight on keen storm ice is honestly a shorter hold than on heavy ice, and a 10-second how-to card opens your first
   match. Longer hold = the stone slides farther — stated on screen. Collisions land with weight: a light tap is a small kiss of sparks,
   a firm takeout throws an expanding **shockwave ring**, a contact flash, a
   spray of ice chips, both stones flashing and popping, a short camera
@@ -117,7 +122,8 @@ and makes no network requests; all sound is synthesised with WebAudio.
 - Press `A` / `D` (or the TURN buttons) to choose in-turn or out-turn.
 - **Hold** mouse or `SPACE` to charge — the longer you hold, the farther
   the stone slides — then **release** to throw at the weight shown.
-- **Hold again while your stone travels to sweep** it farther and straighter.
+- **Hold again while your stone travels — if it looks short — to sweep**
+  it farther and straighter. The IF SWEPT ring shows the carry first.
 - Keys: `1`–`4` shot calls · `V` replay · `P` pause · `M` mute ·
   `R` restart · `H` help · `Esc` main menu.
 

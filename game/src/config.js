@@ -42,8 +42,9 @@ export const TEAMS = [
 ];
 export const ICE = {
   friction: 56,          // px/s^2, a draw to the tee leaves at ~285 px/s
-  sweptFriction: 0.60,   // sweeping multiplies friction by this
-  sweptCurl: 0.42,       // ... and curl by this
+  sweptFriction: 0.90,   // sweeping multiplies friction by this (a trim, not a rocket:
+                         // full-path sweeping carries a draw ~11% farther, still in the house)
+  sweptCurl: 0.68,       // ... and curl by this (holds the line, keeps some bend)
   curlBase: 4.6,         // lateral accel at full speed, per unit of spin
   curlLate: 13.5,         // extra lateral accel as the stone slows (late curl)
   restitution: 0.94,     // stone-on-stone bounciness
