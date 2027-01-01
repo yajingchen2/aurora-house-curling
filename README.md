@@ -18,8 +18,10 @@ snow on storm ends.
 
 The game opens on a title screen — **Start Game**, **Language**
 (English / 中文, persisted locally; English by default) and **How to
-Play** — before the mode menu. The splash, menu, name pop-up, hint bar
-and introduction all follow the chosen language.
+Play** — before the mode menu. The whole game follows the chosen language — splash, menus, name
+pop-up, match HUD, side rail, ice labels, banners, live commentary,
+challenges, tour map and summaries (player names and rival proper
+nouns stay as written).
 
 ## Championship Tour — 4 rival skips, 4 venues
 

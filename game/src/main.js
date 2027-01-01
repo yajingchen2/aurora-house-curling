@@ -17,7 +17,7 @@ import { chooseShot, countingStones, planDelivery, shouldSweep } from './ai.js';
 import { CHALLENGES, challengeById, rollChallengeLayout } from './challenges.js';
 import { SKIPS, STORM, VENUES } from './tour.js';
 import { Renderer } from './render.js';
-import { t } from './i18n.js';
+import { t, dataText, LINES_ZH } from './i18n.js';
 import { RinkAudio } from './audio.js';
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
@@ -114,9 +114,15 @@ class Game {
   rivalDifficulty() {
     return this.mode === 'tour' ? this.skip.difficulty : DIFFICULTIES[this.difficultyKey];
   }
+  L(key) { return t(this.lang, key); }
   rivalLines() {
+    if (this.lang === 'zh') return LINES_ZH[this.mode === 'tour' ? this.skip.id : 'sigrid'];
     return this.mode === 'tour' ? this.skip.lines : RIVAL.lines;
   }
+  challengeText(def, field) {
+    return dataText(this.lang, 'challenges', def.id, field, def[field]);
+  }
+  callLabel(id) { return this.L('call' + id[0].toUpperCase() + id.slice(1)); }
   playerName(team) {
     return team === 0 ? this.career.names.p1 : this.career.names.p2;
   }
@@ -140,8 +146,7 @@ class Game {
       values: { p1: this.career.names.p1, p2: this.career.names.p2 },
     };
     this.editingName = 'p1';
-    announce(two ? 'Enter both player names, then press Start.'
-      : 'Enter your name, then press Start.');
+    announce(two ? this.L('enterNamesAnnounce') : this.L('enterNameAnnounce'));
   }
   cancelNamePrompt() {
     if (!this.namePrompt) return;
@@ -242,7 +247,7 @@ class Game {
     this.aiTimer = 0;
     this.aiPlan = null;
     this.settleTimer = 0;
-    this.instruction = 'Welcome to Aurora House.';
+    this.instruction = this.L('welcome');
   }
   rollIce() {
     const r = this.rng;
@@ -291,8 +296,10 @@ class Game {
     this.tickerBorn = this.time;
   }
   iceSummary() {
-    const names = this.ice.ribbons.map((r) => RIBBON_KINDS[r.kind].label).join(' + ');
-    return `${this.storm ? '⚡ STORM · ' : ''}${this.ice.condition.label}${names ? ` · ${names}` : ''}`;
+    const names = this.ice.ribbons.map((r) =>
+      dataText(this.lang, 'ribbons', r.kind, 'label', RIBBON_KINDS[r.kind].label)).join(' + ');
+    const cond = dataText(this.lang, 'iceConditions', this.ice.condition.id, 'label', this.ice.condition.label);
+    return `${this.storm ? `${this.L('stormWord')} · ` : ''}${cond}${names ? ` · ${names}` : ''}`;
   }
   toTitle() {
     this.namePrompt = null;
@@ -303,7 +310,7 @@ class Game {
     this.paused = false;
     this.resetMatch();
     this.rollIce();
-    this.instruction = 'Welcome to Aurora House.';
+    this.instruction = this.L('welcome');
   }
   startSelected() {
     this.mode = this.menuMode;
@@ -320,7 +327,7 @@ class Game {
     this.challenge = null;
     this.replay = null;
     this.paused = false;
-    this.instruction = 'Championship Tour — beat each skip to unlock the next venue.';
+    this.instruction = this.L('tourInstruction');
   }
   // Start (or retry) a Championship Tour stage: this skip, at this venue,
   // over the venue's ends. Losing costs nothing — the stage stays open.
@@ -350,10 +357,13 @@ class Game {
     // One Aurora Storm end per match, never the first: forecast on the
     // ticker from the coin toss so both skips can plan around it.
     this.stormEnd = this.endsTotal >= 2 ? 2 + Math.floor(this.rng() * (this.endsTotal - 1)) : 0;
-    this.pushTicker(this.mode === 'tour' ? `🏆 Championship Tour — ${this.displayName(0)} vs ${this.skip.name} (${this.skip.title}) at ${this.venue.name}`
-      : '🎙 Aurora House Curling — coin toss for the hammer');
+    this.pushTicker(this.mode === 'tour'
+      ? this.L('tickerTourStart')(this.displayName(0), this.skip.name,
+        dataText(this.lang, 'skips', this.skip.id, 'title', this.skip.title),
+        dataText(this.lang, 'venues', this.venue.id, 'name', this.venue.name))
+      : this.L('tickerCoinToss'));
     if (this.stormEnd) {
-      this.pushTicker(`⚡ Aurora storm forecast: end ${this.stormEnd} — ribbons widen, friction ×${STORM.friction}, curl ×${STORM.curl}`);
+      this.pushTicker(this.L('tickerStormForecast')(this.stormEnd, STORM.friction, STORM.curl));
     }
     this.maybeShowGuide();
     this.startEnd();
@@ -374,21 +384,21 @@ class Game {
       ? this.rivalLines().start[(this.end - 1) % this.rivalLines().start.length]
       : '';
     if (this.storm) {
-      this.pushTicker(`⚡ AURORA STORM END ${this.end} — ${this.ice.ribbons.length} wide ribbons, sheet runs fast and curls hard`);
+      this.pushTicker(this.L('tickerStormEnd')(this.end, this.ice.ribbons.length));
     }
     if (this.end === 1 && this.coinToss) {
-      const sub = `${this.displayName(this.hammer)} wins hammer — ${this.displayName(1 - this.hammer)} throws first`;
-      this.showBanner('COIN TOSS', sub, this.hammer);
+      const sub = this.L('coinTossSub')(this.displayName(this.hammer), this.displayName(1 - this.hammer));
+      this.showBanner(this.L('coinTossTitle'), sub, this.hammer);
       this.banner.life = 3.6;
-      announce(`Coin toss: ${sub}. ${this.iceSummary()}.`);
+      announce(`${this.L('coinTossTitle')}: ${sub}. ${this.iceSummary()}.`);
     } else if (this.storm) {
-      this.showBanner('⚡ AURORA STORM END',
-        `Ribbons widen · friction ×${STORM.friction} · curl ×${STORM.curl} — ${this.displayName(this.hammer)} has the hammer`, this.hammer);
+      this.showBanner(this.L('stormBannerTitle'),
+        this.L('stormBannerSub')(STORM.friction, STORM.curl, this.displayName(this.hammer)), this.hammer);
       this.banner.life = 3.4;
-      announce(`Aurora storm end ${this.end}. ${this.iceSummary()}.`);
+      announce(`${this.L('stormBannerTitle')} ${this.end}. ${this.iceSummary()}.`);
     } else {
-      this.showBanner(`END ${this.end}`,
-        `${this.iceSummary()} — ${this.displayName(this.hammer)} has the hammer`, this.hammer);
+      this.showBanner(this.L('endTitle')(this.end),
+        this.L('endBannerSub')(this.iceSummary(), this.displayName(this.hammer)), this.hammer);
     }
     this.nextTurn();
   }
@@ -418,7 +428,7 @@ class Game {
     this.aim.call = def.call;
     this.maybeShowGuide();
     this.beginAim();
-    this.showBanner(def.name.toUpperCase(), def.goal, 0);
+    this.showBanner(this.challengeText(def, 'name').toUpperCase(), this.challengeText(def, 'goal'), 0);
     this.banner.life = 3.2;
   }
   beginAim() {
@@ -428,15 +438,13 @@ class Game {
     this.aim.broom = { x: HOUSE.x - 10, y: HOUSE.y };
     if (this.mode === 'challenge') {
       const { def, shotsUsed } = this.challenge;
-      this.instruction = `${def.goal}  (stone ${shotsUsed + 1} of ${def.shots})`;
+      this.instruction = this.L('challengeInstruction')(this.challengeText(def, 'goal'), shotsUsed + 1, def.shots);
     } else if (this.mode === '2p') {
-      this.instruction = `${this.teamNames()[this.turnTeam]} to throw — place the broom, hold and release.`;
+      this.instruction = this.L('toThrow')(this.teamNames()[this.turnTeam]);
     } else {
-      this.instruction = this.storm
-        ? '⚡ Storm ice — the preview bends hard. Place the broom, hold and release.'
-        : 'Place the broom, then hold and release to deliver.';
+      this.instruction = this.storm ? this.L('stormAim') : this.L('placeBroom');
       if (STONES_PER_TEAM - this.thrown[this.turnTeam] === 1 && this.hammer === this.turnTeam) {
-        this.pushTicker(`🔨 Hammer stone — ${this.displayName(this.turnTeam)} throws last this end`);
+        this.pushTicker(this.L('tickerHammerStone')(this.displayName(this.turnTeam)));
       }
     }
     this.updatePrediction();
@@ -457,27 +465,22 @@ class Game {
       this.aiTimer = 1.5;
       this.phase = 'aiAim';
       const who = this.mode === 'tour' ? this.skip.name : 'Sigrid Frost';
-      this.instruction = `${who} calls ${this.aiPlan.label.toLowerCase()}…`;
+      this.instruction = this.L('aiCalls')(who, this.lang === 'zh' ? this.callLabel(this.aiPlan.kind || 'draw') : this.aiPlan.label.toLowerCase());
       if (stonesLeft === 1 && this.hammer === 1) {
-        this.pushTicker(`🔨 Hammer stone to come — ${who} can take the end`);
+        this.pushTicker(this.L('tickerHammerToCome')(who));
       }
     }
   }
   suggestion() {
     if (this.mode === 'challenge' && this.challenge) {
-      return { call: this.challenge.def.call, text: this.challenge.def.hint };
+      return { call: this.challenge.def.call, text: this.challengeText(this.challenge.def, 'hint') };
     }
     if (this.phase !== 'aim' && this.phase !== 'charge') return null;
     const stonesLeft = STONES_PER_TEAM - this.thrown[this.turnTeam];
     const shot = chooseShot(this.stones, this.turnTeam, stonesLeft, this.hammer,
       makeRng(991 + this.stones.length * 37 + this.end * 131));
-    const why = {
-      takeout: 'their shot stone is open — remove it',
-      guard: 'protect the counting stone',
-      draw: 'draw into the rings and count',
-      raise: 'tap a stone deeper',
-    }[shot.kind] || 'play the percentages';
-    return { call: shot.kind, text: `${shot.label} — ${why}` };
+    const why = this.L('suggestWhy')[shot.kind] || this.L('suggestWhy').fallback;
+    return { call: shot.kind, text: `${this.callLabel(shot.kind)} — ${why}` };
   }
   deliver(team, angle, speed, spin) {
     const stone = makeStone(team, HACK.x, HACK.y);
@@ -494,8 +497,8 @@ class Game {
     this.settleTimer = 0;
     this.recording = { team, clock: 0, frames: [this.snapshot(0, false)] };
     this.instruction = this.isHuman(team)
-      ? '🧹 Stone running — press & HOLD AGAIN to SWEEP if it looks SHORT (carries it farther + straighter)'
-      : `🧹 ${this.displayName(team)} stone running — watch their sweepers work…`;
+      ? this.L('stoneRunningHuman')
+      : this.L('stoneRunningAi')(this.displayName(team));
     audio.ensure();
     audio.release();
   }
@@ -544,17 +547,18 @@ class Game {
     }
     if (!stone.removed && !stone.delivered) {
       stone.removed = true;
-      this.showBanner('HOGGED', 'The stone never crossed the hog line — removed.', team);
-      this.pushTicker(`🐗 Hogged — ${this.displayName(team)} stone removed short of the hog line`);
+      this.showBanner(this.L('hoggedTitle'), this.L('hoggedSub'), team);
+      this.pushTicker(this.L('tickerHogged')(this.displayName(team)));
     } else if (this.mode !== 'challenge') {
       const counting = countingStones(this.stones);
       if (counting.team !== -1) {
-        this.instruction = `${this.teamNames()[counting.team]} counting ${counting.count}.`;
+        this.instruction = this.L('countingInstruction')(this.teamNames()[counting.team], counting.count);
         const shotDist = Math.round(Math.hypot(counting.shot.x - HOUSE.x, counting.shot.y - HOUSE.y));
-        this.pushTicker(counting.count >= 2 ? `🎯 ${this.displayName(counting.team)} counting ${counting.count} — shot stone ${shotDist}px from the button`
-          : `🎯 ${this.displayName(counting.team)} lies shot, ${shotDist}px from the button`);
+        this.pushTicker(counting.count >= 2
+          ? this.L('tickerCounting')(this.displayName(counting.team), counting.count, shotDist)
+          : this.L('tickerLiesShot')(this.displayName(counting.team), shotDist));
       } else {
-        this.pushTicker('🧹 House empty — first counter takes control');
+        this.pushTicker(this.L('tickerHouseEmpty'));
       }
     }
     if (this.mode === 'challenge') return this.finishChallengeStone();
@@ -568,7 +572,7 @@ class Game {
       this.beginAim();
       return;
     }
-    const result = ch.def.evaluate(this.stones, ch.mine);
+    const result = ch.def.evaluate(this.stones, ch.mine, this.lang);
     ch.result = result;
     this.phase = 'challengeResult';
     const prev = this.career.stars[ch.def.id] || 0;
@@ -579,7 +583,9 @@ class Game {
     if (result.success) this.celebrate(HOUSE.x, HOUSE.y, 0);
     audio.chime(result.success);
     this.instruction = result.detail;
-    announce(`${ch.def.name}: ${result.success ? `complete, ${result.stars} stars` : 'not this time'}. ${result.detail}`);
+    announce(`${this.challengeText(ch.def, 'name')}: ${result.success
+      ? (this.lang === 'zh' ? `完成，${result.stars} 星` : `complete, ${result.stars} stars`)
+      : this.L('notThisTime')}. ${result.detail}`);
   }
   scoreEnd() {
     const counting = countingStones(this.stones);
@@ -589,25 +595,25 @@ class Game {
     this.totals[0] += row[0];
     this.totals[1] += row[1];
     const note = counting.team === -1
-      ? 'No stones in the house. The hammer stays put.'
+      ? this.L('endNoteBlank')
       : counting.count >= 3
-        ? 'A big end — the house was read beautifully.'
+        ? this.L('endNoteBig')
         : counting.team === 0
-          ? `${this.displayName(0)} takes the end. The crowd approves.`
-          : `${this.displayName(1)} edges it. Answer back next end.`;
+          ? this.L('endNoteMine')(this.displayName(0))
+          : this.L('endNoteTheirs')(this.displayName(1));
     this.endResult = { end: this.end, team: counting.team, count: counting.count, note };
     const stole = counting.team !== -1 && counting.team !== this.hammerAtEndStart;
     if (counting.team !== -1) this.hammer = 1 - counting.team;
     this.phase = 'endSummary';
-    this.instruction = 'End complete.';
+    this.instruction = this.L('endCompleteInstruction');
     if (counting.team === -1) {
-      this.pushTicker(`⬜ Blank end ${this.end} — ${this.displayName(this.hammer)} keeps the hammer`);
+      this.pushTicker(this.L('tickerBlank')(this.end, this.displayName(this.hammer)));
     } else if (stole) {
-      this.pushTicker(`🥷 STEAL! ${this.displayName(counting.team)} scores ${counting.count} without the hammer — ${this.totals[0]}:${this.totals[1]}`);
+      this.pushTicker(this.L('tickerSteal')(this.displayName(counting.team), counting.count, this.totals[0], this.totals[1]));
     } else if (counting.count >= 3) {
-      this.pushTicker(`💥 Big end! ${this.displayName(counting.team)} +${counting.count} — ${this.totals[0]}:${this.totals[1]}`);
+      this.pushTicker(this.L('tickerBigEnd')(this.displayName(counting.team), counting.count, this.totals[0], this.totals[1]));
     } else {
-      this.pushTicker(`📣 End ${this.end}: ${this.displayName(counting.team)} +${counting.count} — ${this.totals[0]}:${this.totals[1]}, hammer to ${this.displayName(this.hammer)}`);
+      this.pushTicker(this.L('tickerEnd')(this.end, this.displayName(counting.team), counting.count, this.totals[0], this.totals[1], this.displayName(this.hammer)));
     }
     if (this.mode === 'match' || this.mode === 'tour') {
       const lines = this.rivalLines();
@@ -617,7 +623,9 @@ class Game {
     }
     if (counting.team !== -1) this.celebrate(HOUSE.x, HOUSE.y, counting.team);
     audio.chime(counting.team === 0);
-    announce(`End ${this.end}: ${counting.team === -1 ? 'blank' : `${this.teamNames()[counting.team]} scores ${counting.count}`}. ${this.teamNames()[0]} ${this.totals[0]}, ${this.teamNames()[1]} ${this.totals[1]}.`);
+    announce(this.lang === 'zh'
+      ? `第 ${this.end} 局：${counting.team === -1 ? '空局' : `${this.teamNames()[counting.team]} 得 ${counting.count} 分`}。${this.teamNames()[0]} ${this.totals[0]}，${this.teamNames()[1]} ${this.totals[1]}。`
+      : `End ${this.end}: ${counting.team === -1 ? 'blank' : `${this.teamNames()[counting.team]} scores ${counting.count}`}. ${this.teamNames()[0]} ${this.totals[0]}, ${this.teamNames()[1]} ${this.totals[1]}.`);
   }
   advanceFromSummary() {
     if (this.end >= this.endsTotal) {
@@ -627,13 +635,16 @@ class Game {
         this.startEnd();
       } else {
         this.phase = 'matchSummary';
-        this.instruction = 'Match complete.';
+        this.instruction = this.L('matchComplete');
         this.recordCareer();
         const winner = this.totals[0] > this.totals[1] ? 0 : 1;
         this.celebrate(HOUSE.x, HOUSE.y, winner);
         if (this.mode === 'tour') this.recordTourResult(winner === 0);
-        this.pushTicker(winner === 0 ? `🏆 ${this.displayName(0)} wins ${this.totals[0]}:${this.totals[1]}${this.mode === 'tour' ? ` at ${this.venue.name}` : ''}`
-          : `🏆 ${this.displayName(1)} wins ${this.totals[1]}:${this.totals[0]}${this.mode === 'tour' ? ` at ${this.venue.name}` : ''}`);
+        const venueName = this.mode === 'tour'
+          ? dataText(this.lang, 'venues', this.venue.id, 'name', this.venue.name) : null;
+        this.pushTicker(winner === 0
+          ? this.L('tickerWin')(this.displayName(0), this.totals[0], this.totals[1], venueName)
+          : this.L('tickerWin')(this.displayName(1), this.totals[1], this.totals[0], venueName));
       }
     } else {
       this.end++;
@@ -744,7 +755,7 @@ class Game {
       returnPhase: this.phase,
     };
     this.phase = 'replay';
-    this.instruction = 'Replay — click or press V / Esc to return.';
+    this.instruction = this.L('replayInstruction');
   }
   endReplay() {
     if (!this.replay) return;
@@ -871,9 +882,9 @@ class Game {
         audio.clack(e.impact);
         this.registerImpact(e, team);
         if (e.impact > 46) {
-          this.showBanner('TAKEOUT!', 'Granite on granite — that stone is gone.', team);
+          this.showBanner(this.L('takeoutBanner'), this.L('takeoutSub'), team);
           this.banner.life = 1.5;
-          this.pushTicker(`💥 TAKEOUT by ${this.displayName(team)} — granite on granite at ${Math.round(e.impact)} pace`);
+          this.pushTicker(this.L('tickerTakeout')(this.displayName(team), Math.round(e.impact)));
           if (team === 0 && (this.mode === 'match' || this.mode === 'tour')) {
             this.career.takeouts++;
             saveCareer(this.career);
@@ -972,7 +983,7 @@ class Game {
           active: i === Math.min(this.career.tour.unlocked - 1, SKIPS.length - 1),
         });
       });
-      list.push({ id: 'tour-back', group: 'tour', label: '← MAIN MENU', x: 70, y: 668, w: 200, h: 52, fontSize: 15 });
+      list.push({ id: 'tour-back', group: 'tour', label: `← ${this.L('mainMenu')}`, x: 70, y: 668, w: 200, h: 52, fontSize: 15 });
       if (this.showHelp) {
         list.push({ id: 'help-close', group: 'help', label: t(this.lang, 'close'), x: 570, y: 648, w: 140, h: 44, active: true });
       }
@@ -982,7 +993,7 @@ class Game {
       const L = (k) => t(this.lang, k);
       const cards = [
         { id: 'mode-tour', mode: 'tour', title: L('tour'), sub: L('tourSub'), detail: L('tourDetail') },
-        { id: 'mode-match', mode: 'match', title: L('match'), sub: `${this.displayName(0)} vs Sigrid Frost`, detail: L('matchDetail') },
+        { id: 'mode-match', mode: 'match', title: L('match'), sub: `${this.displayName(0)} ${this.L('vs')} Sigrid Frost`, detail: L('matchDetail') },
         { id: 'mode-challenge', mode: 'challenge', title: L('challenge'), sub: L('challengeSub'), detail: L('challengeDetail') },
         { id: 'mode-2p', mode: '2p', title: L('twoP'), sub: L('twoPSub'), detail: L('twoPDetail') },
       ];
@@ -996,8 +1007,8 @@ class Game {
       if (this.menuMode === 'challenge') {
         CHALLENGES.forEach((def, i) => {
           list.push({
-            id: `challenge-${def.id}`, group: 'challenge', label: def.name,
-            sub: `${def.shots} stone${def.shots > 1 ? 's' : ''} · ${def.goal}`,
+            id: `challenge-${def.id}`, group: 'challenge', label: this.challengeText(def, 'name'),
+            sub: `${this.L('stonesN')(def.shots)} · ${this.challengeText(def, 'goal')}`,
             stars: this.career.stars[def.id] || 0,
             x: 70 + (i % 3) * 396, y: 404 + Math.floor(i / 3) * 72, w: 368, h: 62,
             active: this.selectedChallenge === def.id,
@@ -1041,25 +1052,25 @@ class Game {
     }
     WEIGHT_CALLS.forEach((call, i) => {
       list.push({
-        id: `call-${call.id}`, group: 'call', label: call.label,
+        id: `call-${call.id}`, group: 'call', label: this.callLabel(call.id),
         x: 1098, y: 344 + i * 42, w: 150, h: 35,
         active: this.aim.call === call.id,
         disabled: this.phase !== 'aim' && this.phase !== 'charge',
       });
     });
     list.push(
-      { id: 'turn-in', group: 'turn', label: 'IN-TURN', x: 1098, y: 530, w: 72, h: 36, fontSize: 11, active: this.aim.spin > 0 },
-      { id: 'turn-out', group: 'turn', label: 'OUT-TURN', x: 1178, y: 530, w: 72, h: 36, fontSize: 11, active: this.aim.spin < 0 },
+      { id: 'turn-in', group: 'turn', label: this.L('inTurn'), x: 1098, y: 530, w: 72, h: 36, fontSize: 11, active: this.aim.spin > 0 },
+      { id: 'turn-out', group: 'turn', label: this.L('outTurn'), x: 1178, y: 530, w: 72, h: 36, fontSize: 11, active: this.aim.spin < 0 },
       {
-        id: 'replay', group: 'rail', label: this.phase === 'replay' ? 'EXIT REPLAY' : 'REPLAY',
+        id: 'replay', group: 'rail', label: this.phase === 'replay' ? this.L('exitReplay') : this.L('replay'),
         x: 1098, y: 574, w: 72, h: 34, fontSize: 10.5,
         disabled: !this.lastReplay || this.phase === 'sliding',
       },
-      { id: 'menu', group: 'rail', label: 'MENU', x: 1178, y: 574, w: 72, h: 34, fontSize: 11 },
-      { id: 'pause', group: 'rail', label: this.paused ? 'RESUME' : 'PAUSE', x: 1098, y: 614, w: 72, h: 34, fontSize: 11 },
-      { id: 'mute', group: 'rail', label: this.muted ? 'UNMUTE' : 'MUTE', x: 1178, y: 614, w: 72, h: 34, fontSize: 11 },
-      { id: 'help', group: 'rail', label: 'HELP', x: 1098, y: 654, w: 72, h: 34, fontSize: 11 },
-      { id: 'restart', group: 'rail', label: 'RESTART', x: 1178, y: 654, w: 72, h: 34, fontSize: 11 },
+      { id: 'menu', group: 'rail', label: this.L('menu'), x: 1178, y: 574, w: 72, h: 34, fontSize: 11 },
+      { id: 'pause', group: 'rail', label: this.paused ? this.L('resume') : this.L('pause'), x: 1098, y: 614, w: 72, h: 34, fontSize: 11 },
+      { id: 'mute', group: 'rail', label: this.muted ? this.L('unmute') : this.L('mute'), x: 1178, y: 614, w: 72, h: 34, fontSize: 11 },
+      { id: 'help', group: 'rail', label: this.L('help'), x: 1098, y: 654, w: 72, h: 34, fontSize: 11 },
+      { id: 'restart', group: 'rail', label: this.L('restart'), x: 1178, y: 654, w: 72, h: 34, fontSize: 11 },
     );
     if (this.phase === 'endSummary' || this.phase === 'matchSummary') {
       if (this.phase === 'matchSummary' && this.mode === 'tour') {
@@ -1067,33 +1078,33 @@ class Game {
         const hasNext = won && this.tourStage < SKIPS.length - 1;
         list.push({
           id: hasNext ? 'tour-next' : 'tour-retry', group: 'summary',
-          label: hasNext ? `NEXT: ${SKIPS[this.tourStage + 1].short} →` : won ? 'DEFEND THE CROWN' : 'RETRY STAGE',
+          label: hasNext ? this.L('nextSkip')(SKIPS[this.tourStage + 1].short) : won ? this.L('defendCrown') : this.L('retryStage'),
           x: 380, y: 520, w: 230, h: 48, fontSize: 15, active: true,
         });
-        list.push({ id: 'tour-map', group: 'summary', label: 'TOUR MAP', x: 624, y: 520, w: 150, h: 48, fontSize: 15 });
-        list.push({ id: 'summary-menu', group: 'summary', label: 'MAIN MENU', x: 788, y: 520, w: 140, h: 48, fontSize: 15 });
+        list.push({ id: 'tour-map', group: 'summary', label: this.L('tourMapBtn'), x: 624, y: 520, w: 150, h: 48, fontSize: 15 });
+        list.push({ id: 'summary-menu', group: 'summary', label: this.L('mainMenu'), x: 788, y: 520, w: 140, h: 48, fontSize: 15 });
       } else {
         list.push({
           id: 'summary-next', group: 'summary',
-          label: this.phase === 'matchSummary' ? 'PLAY AGAIN' : this.end >= this.endsTotal ? 'FINAL RESULT' : 'NEXT END',
+          label: this.phase === 'matchSummary' ? this.L('playAgain') : this.end >= this.endsTotal ? this.L('finalResult') : this.L('nextEnd'),
           x: 470, y: 520, w: 230, h: 48, fontSize: 16, active: true,
         });
         list.push({
-          id: 'summary-menu', group: 'summary', label: 'MAIN MENU',
+          id: 'summary-menu', group: 'summary', label: this.L('mainMenu'),
           x: 714, y: 520, w: 170, h: 48, fontSize: 15,
         });
       }
     }
     if (this.phase === 'challengeResult') {
       const idx = CHALLENGES.indexOf(this.challenge.def);
-      list.push({ id: 'challenge-retry', group: 'summary', label: 'RETRY', x: 400, y: 520, w: 150, h: 48, fontSize: 16, active: true });
+      list.push({ id: 'challenge-retry', group: 'summary', label: this.L('retry'), x: 400, y: 520, w: 150, h: 48, fontSize: 16, active: true });
       if (idx < CHALLENGES.length - 1) {
-        list.push({ id: 'challenge-next', group: 'summary', label: 'NEXT CHALLENGE', x: 564, y: 520, w: 220, h: 48, fontSize: 15 });
+        list.push({ id: 'challenge-next', group: 'summary', label: this.L('nextChallenge'), x: 564, y: 520, w: 220, h: 48, fontSize: 15 });
       }
-      list.push({ id: 'summary-menu', group: 'summary', label: 'MAIN MENU', x: 798, y: 520, w: 150, h: 48, fontSize: 15 });
+      list.push({ id: 'summary-menu', group: 'summary', label: this.L('mainMenu'), x: 798, y: 520, w: 150, h: 48, fontSize: 15 });
     }
     if (this.guide) {
-      list.push({ id: 'guide-close', group: 'guide', label: 'GOT IT — PLAY!', x: 540, y: 566, w: 200, h: 50, fontSize: 16, active: true });
+      list.push({ id: 'guide-close', group: 'guide', label: this.L('guideGotIt'), x: 540, y: 566, w: 200, h: 50, fontSize: 16, active: true });
     }
     if (this.showHelp) {
       list.push({ id: 'help-close', group: 'help', label: t(this.lang, 'close'), x: 570, y: 648, w: 140, h: 44, active: true });
@@ -1109,7 +1120,7 @@ class Game {
         this.namePrompt.active = which;
         this.editingName = which;
         if (this.touchMode && typeof window.prompt === 'function') {
-          const typed = window.prompt(`Name for ${which.toUpperCase()} (max 10 letters)`, this.namePrompt.values[which]);
+          const typed = window.prompt(this.L('namePromptTouch')(which.toUpperCase()), this.namePrompt.values[which]);
           if (typed !== null) this.namePrompt.values[which] = cleanName(typed, which === 'p1' ? 'EMBER' : 'GLACIER');
         }
       } else if (id.startsWith('preset-')) {
@@ -1121,7 +1132,7 @@ class Game {
     if (id.startsWith('call-')) {
       this.aim.call = id.slice(5);
       const call = WEIGHT_CALLS.find((c) => c.id === this.aim.call);
-      this.instruction = `${call.label}: ${call.hint}. Hold and release at the marker.`;
+      this.instruction = this.L('callInstruction')(this.callLabel(call.id), this.L('callHint' + call.id[0].toUpperCase() + call.id.slice(1)));
       this.updatePrediction();
     } else if (id === 'turn-in') { this.aim.spin = 0.85; this.updatePrediction(); }
     else if (id === 'turn-out') { this.aim.spin = -0.85; this.updatePrediction(); }
@@ -1139,7 +1150,8 @@ class Game {
       if (this.mode === 'challenge' && this.challenge) this.startChallenge(this.challenge.def.id);
       else if (this.mode === 'tour') this.startTourStage(this.tourStage);
       else this.startMatch();
-    } else if (id === 'tour-back' || id === 'tour-map') this.openTourMap();
+    } else if (id === 'tour-back') { this.phase = 'title'; }
+    else if (id === 'tour-map') this.openTourMap();
     else if (id.startsWith('tour-stage-')) {
       this.requestTourStage(Number(id.slice(11)));
     } else if (id === 'tour-next') this.openNamePrompt({ kind: 'tour-stage', stage: Math.min(this.tourStage + 1, SKIPS.length - 1) });
@@ -1193,10 +1205,10 @@ class Game {
       banner: this.banner,
       endResult: this.endResult,
       instruction: this.instruction,
-      difficultyLabel: this.mode === '2p' ? '2P LOCAL'
-        : this.mode === 'challenge' ? 'CHALLENGE'
-          : this.mode === 'tour' ? `TOUR ${this.tourStage + 1}/4`
-            : DIFFICULTIES[this.difficultyKey].label,
+      difficultyLabel: this.mode === '2p' ? this.L('difficultyLabel2p')
+        : this.mode === 'challenge' ? this.L('difficultyLabelChallenge')
+          : this.mode === 'tour' ? this.L('difficultyLabelTour')(this.tourStage + 1)
+            : (this.lang === 'zh' ? (this.difficultyKey === 'pro' ? '职业' : '俱乐部') : DIFFICULTIES[this.difficultyKey].label),
       skip: this.skip,
       venue: this.venue,
       tourStage: this.tourStage,
@@ -1603,7 +1615,7 @@ canvas.addEventListener('pointerdown', (event) => {
     game.aim.charging = true;
     game.aim.charge = 0;
     game.aim.chargeDir = 1;
-    game.instruction = 'Release at the weight you called…';
+    game.instruction = game.L('releaseWeight');
   }
 });
 window.addEventListener('pointerup', () => {
@@ -1613,7 +1625,7 @@ window.addEventListener('pointerup', () => {
     if (game.aim.charge < 0.04) {
       game.phase = 'aim';
       game.aim.charging = false;
-      game.instruction = 'Place the broom, then hold and release to deliver.';
+      game.instruction = game.L('placeBroom');
     } else {
       game.deliverPlayer();
     }
@@ -1697,4 +1709,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-announce('Aurora House Curling. Choose a mode and press Play.');
+announce(game.L('announceStart'));

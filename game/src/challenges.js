@@ -13,12 +13,12 @@ export const CHALLENGES = [
     shots: 1,
     call: 'draw',
     setup: [],
-    evaluate(stones, mine) {
+    evaluate(stones, mine, lang) {
       const d = mine.length ? distanceToButton(mine[0]) : 999;
       const stars = d <= 15 ? 3 : d <= 30 ? 2 : d <= 48 ? 1 : 0;
       return {
         success: stars > 0, stars,
-        detail: `Finished ${Math.round(d)}px from the button${stars === 3 ? ' — buried on the pin!' : '.'}`,
+        detail: lang === 'zh' ? `停在距圆心 ${Math.round(d)}px 处${stars === 3 ? ' — 正中圆心！' : '。'}` : `Finished ${Math.round(d)}px from the button${stars === 3 ? ' — buried on the pin!' : '.'}`,
       };
     },
   },
@@ -30,7 +30,7 @@ export const CHALLENGES = [
     shots: 1,
     call: 'takeout',
     setup: [[1, -14, -10], [0, 74, 66], [1, -196, 74]],
-    evaluate(stones, mine) {
+    evaluate(stones, mine, lang) {
       const target = stones.find((s) => s.challengeTarget);
       const out = !target || target.removed || !isInHouse(target);
       const mineIn = mine.some((s) => !s.removed && isInHouse(s));
@@ -38,9 +38,11 @@ export const CHALLENGES = [
       const stars = !out ? 0 : counting.team === 0 && mineIn ? 3 : mineIn ? 2 : 1;
       return {
         success: out, stars,
-        detail: out
-          ? (mineIn ? 'Shot stone gone and yours stayed in the house.' : 'Shot stone removed — yours rolled out too.')
-          : 'Glacier still lies shot. Hit it fuller, with pace.',
+        detail: lang === 'zh'
+          ? (out ? (mineIn ? '计分壶没了，你的壶留在营内。' : '计分壶击走了 — 你的壶也滚出去了。') : '冰川队仍占计分位。打得更正、更有力。')
+          : out
+            ? (mineIn ? 'Shot stone gone and yours stayed in the house.' : 'Shot stone removed — yours rolled out too.')
+            : 'Glacier still lies shot. Hit it fuller, with pace.',
       };
     },
   },
@@ -53,7 +55,7 @@ export const CHALLENGES = [
     call: 'guard',
     setup: [[0, -8, 6], [1, 68, -58]],
     guardZone: { x: hx - 196, y: hy, w: 104, h: 150 },
-    evaluate(stones, mine) {
+    evaluate(stones, mine, lang) {
       const s = mine[0];
       const z = this.guardZone;
       const inside = s && !s.removed &&
@@ -62,9 +64,11 @@ export const CHALLENGES = [
       const stars = !inside ? 0 : d <= 26 ? 3 : d <= 52 ? 2 : 1;
       return {
         success: !!inside, stars,
-        detail: inside
-          ? `Guard set ${Math.round(d)}px from the ideal spot. Shot stone protected.`
-          : 'That is not guarding anything. Ease the weight right off.',
+        detail: lang === 'zh'
+          ? (inside ? `占位壶停在距理想位置 ${Math.round(d)}px 处，计分壶受保护。` : '这没守住任何东西。力度再轻很多。')
+          : inside
+            ? `Guard set ${Math.round(d)}px from the ideal spot. Shot stone protected.`
+            : 'That is not guarding anything. Ease the weight right off.',
       };
     },
   },
@@ -76,18 +80,22 @@ export const CHALLENGES = [
     shots: 1,
     call: 'takeout',
     setup: [[1, -34, -34], [1, 34, 8], [0, 96, 84]],
-    evaluate(stones, mine) {
+    evaluate(stones, mine, lang) {
       const targets = stones.filter((s) => s.challengeTarget);
       const out = targets.filter((s) => s.removed || !isInHouse(s)).length;
       const mineIn = mine.some((s) => !s.removed && isInHouse(s));
       const stars = out < 2 ? 0 : mineIn ? 3 : 2;
       return {
         success: out === 2, stars,
-        detail: out === 2
-          ? (mineIn ? 'Double made — and yours stayed for shot!' : 'Both gone. The house is clean.')
-          : out === 1
-            ? 'One removed, one still counting. Catch the front stone thinner.'
-            : 'Neither stone left the house. More pace, better angle.',
+        detail: lang === 'zh'
+          ? (out === 2 ? (mineIn ? '双击出成功 — 你的壶还占计分位！' : '两颗都没了，大本营干净了。')
+            : out === 1 ? '击走一颗，另一颗仍计分。擦前壶再薄一点。'
+              : '两颗都没出营。更有力、角度更好。')
+          : out === 2
+            ? (mineIn ? 'Double made — and yours stayed for shot!' : 'Both gone. The house is clean.')
+            : out === 1
+              ? 'One removed, one still counting. Catch the front stone thinner.'
+              : 'Neither stone left the house. More pace, better angle.',
       };
     },
   },
@@ -99,7 +107,7 @@ export const CHALLENGES = [
     shots: 1,
     call: 'draw',
     setup: [[1, 0, -44], [0, 84, 70]],
-    evaluate(stones, mine) {
+    evaluate(stones, mine, lang) {
       const target = stones.find((s) => s.challengeTarget);
       const s = mine[0];
       const gap = s && target ? Math.hypot(s.x - target.x, s.y - target.y) : 999;
@@ -109,11 +117,15 @@ export const CHALLENGES = [
       const stars = !ok ? 0 : gap <= 36 ? 3 : gap <= 41 ? 2 : 1;
       return {
         success: ok, stars,
-        detail: ok
-          ? `Frozen ${Math.round(gap)}px centre-to-centre. Sigrid cannot move it now.`
-          : !targetHome
-            ? 'You moved her stone out — that is a takeout, not a freeze.'
-            : 'Not frozen on. Land it softer, right against her stone.',
+        detail: lang === 'zh'
+          ? (ok ? `冻结成功，圆心距 ${Math.round(gap)}px。Sigrid 现在动不了它。`
+            : !targetHome ? '你把她的壶推出去了 — 那是击出，不是冻结。'
+              : '没冻上。更轻地落在她壶边。')
+          : ok
+            ? `Frozen ${Math.round(gap)}px centre-to-centre. Sigrid cannot move it now.`
+            : !targetHome
+              ? 'You moved her stone out — that is a takeout, not a freeze.'
+              : 'Not frozen on. Land it softer, right against her stone.',
       };
     },
   },
@@ -125,16 +137,20 @@ export const CHALLENGES = [
     shots: 2,
     call: 'draw',
     setup: [[1, -20, -18], [1, 30, 34], [0, -118, 96], [1, -210, -64]],
-    evaluate(stones) {
+    evaluate(stones, mine, lang) {
       const counting = countingStones(stones);
       const stars = counting.team !== 0 ? 0 : Math.min(3, counting.count);
       return {
         success: counting.team === 0, stars,
-        detail: counting.team === 0
-          ? `Stolen! Ember counts ${counting.count} without the hammer.`
-          : counting.team === 1
-            ? `Glacier still counts ${counting.count}. The steal slipped away.`
-            : 'Blanked. A steal needs a stone nearer than hers.',
+        detail: lang === 'zh'
+          ? (counting.team === 0 ? `偷分成功！无后手计 ${counting.count} 分。`
+            : counting.team === 1 ? `冰川队仍计 ${counting.count} 分，偷分溜走了。`
+              : '空局。偷分需要一颗比她更近的壶。')
+          : counting.team === 0
+            ? `Stolen! Ember counts ${counting.count} without the hammer.`
+            : counting.team === 1
+              ? `Glacier still counts ${counting.count}. The steal slipped away.`
+              : 'Blanked. A steal needs a stone nearer than hers.',
       };
     },
   },

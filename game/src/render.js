@@ -8,7 +8,7 @@ import {
   SHEET, STONE_RADIUS, TEAMS, TEE_LINE_X, VIEW, WEIGHT_CALLS, clamp, makeRng,
 } from './config.js';
 import { countingStones } from './ai.js';
-import { t as t_ } from './i18n.js';
+import { t as t_, dataText } from './i18n.js';
 import { SKIPS, STORM, VENUES } from './tour.js';
 import { distanceToButton } from './physics.js';
 const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
@@ -19,7 +19,8 @@ export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.ice = this.paintIce();
+    this.iceLang = 'en';
+    this.ice = this.paintIce('en');
     const rng = makeRng(424242);
     this.stars = Array.from({ length: 220 }, () => ({
       x: rng() * VIEW.width, y: rng() * 470, r: 0.6 + rng() * 1.7,
@@ -33,7 +34,8 @@ export class Renderer {
       sway: rng() * Math.PI * 2, r: 0.8 + rng() * 2.2,
     }));
   }
-  paintIce() {
+  paintIce(lang = 'en') {
+    const L = (k) => t_(lang, k);
     const c = document.createElement('canvas');
     c.width = VIEW.width;
     c.height = VIEW.height;
@@ -130,8 +132,8 @@ export class Renderer {
       g.lineWidth = 1;
       g.stroke();
     }
-    label(g, 'HOG LINE', HOG_LINE_X, SHEET.top + 18, 'rgba(168,38,44,0.8)', 11, 'center');
-    label(g, 'BACK LINE', BACK_LINE_X - 8, SHEET.top + 18, 'rgba(14,42,82,0.65)', 11, 'right');
+    label(g, L('hogLine'), HOG_LINE_X, SHEET.top + 18, 'rgba(168,38,44,0.8)', 11, 'center');
+    label(g, L('backLine'), BACK_LINE_X - 8, SHEET.top + 18, 'rgba(14,42,82,0.65)', 11, 'right');
     g.strokeStyle = 'rgba(20,80,160,0.16)';
     g.lineWidth = 2;
     line(g, HACK.x, CENTER_LINE_Y - 120, HOUSE.x - 60, CENTER_LINE_Y - 120);
@@ -155,9 +157,9 @@ export class Renderer {
     g.lineCap = 'round';
     g.stroke();
     label(g, 'AURORA HOUSE', 0, 30, 'rgba(22,74,128,0.42)', 17, 'center', 800);
-    label(g, 'EST. ON THE NORTHERN ICE', 0, 50, 'rgba(22,74,128,0.34)', 9.5, 'center', 700);
+    label(g, L('estLine'), 0, 50, 'rgba(22,74,128,0.34)', 9.5, 'center', 700);
     g.restore();
-    label(g, 'EMBER  ·  GLACIER  ·  AURORA HOUSE CURLING CLUB', 548, SHEET.bottom - 16, 'rgba(22,74,128,0.30)', 12, 'center', 700);
+    label(g, L('clubLine'), 548, SHEET.bottom - 16, 'rgba(22,74,128,0.30)', 12, 'center', 700);
     for (let i = 0; i < 5200; i++) {
       const x = SHEET.left + rng() * SHEET.width;
       const y = SHEET.top + rng() * (SHEET.bottom - SHEET.top);
@@ -175,7 +177,7 @@ export class Renderer {
       const len = 18 + rng() * 80;
       line(g, x, y, x + Math.cos(a) * len, y + Math.sin(a) * len);
     }
-    const ads = ['AURORA ICE', 'EMBER & GLACIER', 'NORTHLIGHT BROOMS', 'FROSTLINE GRANITE'];
+    const ads = L('ads');
     g.save();
     g.beginPath();
     g.rect(SHEET.left - 14, SHEET.top - 14, SHEET.width + 28, 14);
@@ -195,6 +197,10 @@ export class Renderer {
   }
   draw(state) {
     const g = this.ctx;
+    if (state.lang !== this.iceLang) {
+      this.iceLang = state.lang;
+      this.ice = this.paintIce(state.lang);
+    }
     if (state.phase === 'splash') {
       this.drawSplash(g, state);
       if (state.showIntro) this.drawHelp(g, state);
@@ -233,7 +239,7 @@ export class Renderer {
     }
     this.drawRibbons(g, state);
     if (state.mode === 'challenge' && state.challenge?.def.guardZone) {
-      this.drawGuardZone(g, state.challenge.def.guardZone);
+      this.drawGuardZone(g, state.challenge.def.guardZone, state.lang);
     }
     this.drawTrails(g, state);
     if (state.phase === 'aim' || state.phase === 'charge') this.drawAim(g, state);
@@ -272,7 +278,7 @@ export class Renderer {
       this.drawParticles(g, state);
     }
     if (state.showHelp) this.drawHelp(g, state);
-    if (state.paused) this.drawPaused(g);
+    if (state.paused) this.drawPaused(g, state);
     if (state.namePrompt) this.drawNamePrompt(g, state);
   }
   // Animated aurora light washing over the arena and reflecting on the ice.
@@ -371,12 +377,12 @@ export class Renderer {
       g.strokeStyle = `${kind.colours[0]}0.8)`;
       g.lineWidth = 1.2;
       g.stroke();
-      label(g, kind.label, 0, 3, '#eaf6ff', 10.5, 'center', 800);
+      label(g, dataText(state.lang, 'ribbons', ribbon.kind, 'label', kind.label), 0, 3, '#eaf6ff', 10.5, 'center', 800);
       g.restore();
     });
     g.restore();
   }
-  drawGuardZone(g, zone) {
+  drawGuardZone(g, zone, lang) {
     g.save();
     g.setLineDash([8, 7]);
     roundRect(g, zone.x - zone.w / 2, zone.y - zone.h / 2, zone.w, zone.h, 12);
@@ -386,7 +392,7 @@ export class Renderer {
     g.lineWidth = 2.4;
     g.stroke();
     g.setLineDash([]);
-    label(g, 'GUARD ZONE', zone.x, zone.y - zone.h / 2 - 10, '#5c2e00', 12, 'center', 800);
+    label(g, t_(lang, 'guardZone'), zone.x, zone.y - zone.h / 2 - 10, '#5c2e00', 12, 'center', 800);
     g.restore();
   }
   drawTrails(g, state) {
@@ -448,7 +454,7 @@ export class Renderer {
       g.arc(stop.x, stop.y, 3.4, 0, Math.PI * 2);
       g.fillStyle = predicted.hit ? '#e23b3b' : '#1450a0';
       g.fill();
-      label(g, 'STOPS HERE', stop.x, stop.y - STONE_RADIUS - 12, '#0f4c8c', 11, 'center', 800);
+      label(g, t_(state.lang, 'stopsHere'), stop.x, stop.y - STONE_RADIUS - 12, '#0f4c8c', 11, 'center', 800);
       const sweptStop = state.aim.predictedSwept && state.aim.predictedSwept.stop;
       if (sweptStop && Math.hypot(sweptStop.x - stop.x, sweptStop.y - stop.y) > 24) {
         g.beginPath();
@@ -458,7 +464,7 @@ export class Renderer {
         g.lineWidth = 2.4;
         g.stroke();
         g.setLineDash([]);
-        label(g, '🧹 IF SWEPT', sweptStop.x, sweptStop.y + STONE_RADIUS + 16, '#6b3600', 11, 'center', 800);
+        label(g, t_(state.lang, 'ifSwept'), sweptStop.x, sweptStop.y + STONE_RADIUS + 16, '#6b3600', 11, 'center', 800);
       }
       if (predicted.hitPoint) {
         const hp = predicted.hitPoint;
@@ -467,7 +473,7 @@ export class Renderer {
         g.lineCap = 'round';
         line(g, hp.x - 8, hp.y - 8, hp.x + 8, hp.y + 8);
         line(g, hp.x - 8, hp.y + 8, hp.x + 8, hp.y - 8);
-        label(g, 'CONTACT', hp.x, hp.y - 22, '#a02330', 11, 'center', 800);
+        label(g, t_(state.lang, 'contact'), hp.x, hp.y - 22, '#a02330', 11, 'center', 800);
       }
       g.restore();
     }
@@ -490,7 +496,7 @@ export class Renderer {
     g.closePath();
     g.fillStyle = team.handle;
     g.fill();
-    label(g, spin >= 0 ? 'IN-TURN' : 'OUT-TURN', HACK.x, HACK.y + 54, '#2a5d96', 11, 'center', 700);
+    label(g, t_(state.lang, spin >= 0 ? 'inTurn' : 'outTurn'), HACK.x, HACK.y + 54, '#2a5d96', 11, 'center', 700);
     g.restore();
   }
   // The skip standing at the broom, calling the line.
@@ -777,7 +783,7 @@ export class Renderer {
       g.strokeStyle = 'rgba(255,255,255,0.85)';
       g.lineWidth = 1.6;
       g.stroke();
-      label(g, `🧹 ${who} SWEEPING!`, 0, 5, '#ffffff', who.length > 8 ? 13 : 15, 'center', 800);
+      label(g, t_(state.lang, 'sweepingBadge')(who), 0, 5, '#ffffff', who.length > 8 ? 13 : 15, 'center', 800);
       g.restore();
     }
   }
@@ -1030,7 +1036,7 @@ export class Renderer {
         g.lineWidth = 1.6;
         g.stroke();
         label(g, `${i + 1}. ${skip.name}`, x + 16, 446, locked ? DIM : INK, 15, 'left', 800);
-        label(g, locked ? t_(state.lang, 'locked') : beaten ? `${t_(state.lang, 'beaten')} · ${VENUES[i].name}` : `${t_(state.lang, 'next')} · ${VENUES[i].name}`,
+        label(g, locked ? t_(state.lang, 'locked') : beaten ? `${t_(state.lang, 'beaten')} · ${dataText(state.lang, 'venues', VENUES[i].id, 'name', VENUES[i].name)}` : `${t_(state.lang, 'next')} · ${dataText(state.lang, 'venues', VENUES[i].id, 'name', VENUES[i].name)}`,
           x + 16, 468, beaten ? '#8fd8ff' : locked ? DIM : '#ffc79a', 11.5, 'left', 700);
       });
       label(g, state.tour.champion ? t_(state.lang, 'championLine') : t_(state.lang, 'tourLine'),
@@ -1038,21 +1044,21 @@ export class Renderer {
     } else if (state.menuMode !== 'challenge') {
       label(g, t_(state.lang, 'ends'), 70, 408, DIM, 12, 'left', 800);
       label(g, state.menuMode === 'match' ? t_(state.lang, 'difficulty') : t_(state.lang, 'players'), 540, 408, DIM, 12, 'left', 800);
-      label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style} One aurora-storm end per match.`, 70, 512, '#d8efff', 14.5, 'left', 600);
+      label(g, t_(state.lang, 'rivalBlurb')(RIVAL.name, state.lang === 'zh' ? '冰川队长' : RIVAL.title, state.lang === 'zh' ? '耐心筑墙。藏起计分壶，惩罚松散的进营。' : RIVAL.style), 70, 512, '#d8efff', 14.5, 'left', 600);
     }
     // Clean menu: no name panel here — PLAY opens the centred
     // ENTER YOUR NAME pop-up. Career line only.
     const career = state.career;
     const totalStars = Object.values(career.stars).reduce((a, b) => a + b, 0);
-    label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars}/18${career.matches ? ` · ${career.wins}W–${career.losses}L` : ''}`,
+    label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars}/18${career.matches ? ` · ${t_(state.lang, 'careerWL')(career.wins, career.losses)}` : ''}`,
       548, 592, ACCENT, 16, 'center', 800);
     label(g, state.menuMode === 'tour' ? t_(state.lang, 'pressTour') : t_(state.lang, 'pressPlay'),
     548, 622, '#d8efff', 14.5, 'center', 700);
     for (const b of state.buttons.filter((b) => b.id === 'play' || b.id === 'help')) {
       this.drawButton(g, b, state);
     }
-    label(g, '🖱 Aim with mouse · ✊ HOLD to charge (longer = farther) · RELEASE to throw · 🧹 HOLD while sliding to sweep it farther', 640, 684, 'rgba(238,247,255,0.95)', 15, 'center', 750);
-    label(g, '⚡ Aurora-storm ends widen the ribbons (friction ×0.88 · curl ×1.35) · live commentary ticker on every sheet',
+    label(g, t_(state.lang, 'menuFoot1'), 640, 684, 'rgba(238,247,255,0.95)', 15, 'center', 750);
+    label(g, t_(state.lang, 'menuFoot2'),
       640, 708, 'rgba(168,205,234,0.9)', 13.5, 'center', 600);
   }
   // Centred ENTER YOUR NAME modal over a dimmed menu/map/summary.
@@ -1167,23 +1173,23 @@ export class Renderer {
     panel(g, 40, 16, 1028, 118);
     if (state.mode === 'challenge' && state.challenge) {
       const { def, shotsUsed } = state.challenge;
-      label(g, 'CHALLENGE', 66, 48, '#7fc4ff', 13, 'left', 800);
-      label(g, def.name, 66, 82, INK, 30, 'left', 800);
-      label(g, def.goal, 66, 110, DIM, 15, 'left', 600);
+      label(g, t_(state.lang, 'challengeWord'), 66, 48, '#7fc4ff', 13, 'left', 800);
+      label(g, dataText(state.lang, 'challenges', def.id, 'name', def.name), 66, 82, INK, 30, 'left', 800);
+      label(g, dataText(state.lang, 'challenges', def.id, 'goal', def.goal), 66, 110, DIM, 15, 'left', 600);
       const best = state.career.stars[def.id] || 0;
-      label(g, `BEST ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`, 700, 64, best ? ACCENT : DIM, 24, 'left', 800);
-      label(g, `STONE ${Math.min(shotsUsed + 1, def.shots)} OF ${def.shots}`, 700, 92, INK, 16, 'left', 800);
+      label(g, `${t_(state.lang, 'best')} ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`, 700, 64, best ? ACCENT : DIM, 24, 'left', 800);
+      label(g, t_(state.lang, 'stoneOf')(Math.min(shotsUsed + 1, def.shots), def.shots), 700, 92, INK, 16, 'left', 800);
       label(g, state.iceSummary, 700, 116, DIM, 13, 'left', 700);
       return;
     }
     // match score reads at a glance, even on a phone preview.
     label(g, 'AURORA HOUSE', 66, 46, INK, 20, 'left', 800);
-    label(g, state.mode === '2p' ? '2P LOCAL DUEL' : state.mode === 'tour' ? `vs ${state.skip.name}` : `vs ${RIVAL.name}`, 67, 68, '#7fc4ff', 12, 'left', 700);
-    label(g, state.mode === 'tour' ? `${state.venue.name} · ${state.endsTotal} ENDS` : `${state.difficultyLabel} · ${state.endsTotal} ENDS`, 67, 88, DIM, 11, 'left', 600);
+    label(g, state.mode === '2p' ? t_(state.lang, 'twoPDuel') : state.mode === 'tour' ? `${t_(state.lang, 'vs')} ${state.skip.name}` : `${t_(state.lang, 'vs')} ${RIVAL.name}`, 67, 68, '#7fc4ff', 12, 'left', 700);
+    label(g, state.mode === 'tour' ? `${dataText(state.lang, 'venues', state.venue.id, 'name', state.venue.name)} · ${t_(state.lang, 'endsN')(state.endsTotal)}` : `${state.difficultyLabel} · ${t_(state.lang, 'endsN')(state.endsTotal)}`, 67, 88, DIM, 11, 'left', 600);
     if (state.storm) {
-      label(g, '⚡ STORM END', 67, 110, '#8fd8ff', 12.5, 'left', 800);
+      label(g, t_(state.lang, 'stormEnd'), 67, 110, '#8fd8ff', 12.5, 'left', 800);
     } else if (state.stormEnd && state.end < state.stormEnd) {
-      label(g, `⚡ storm: end ${state.stormEnd}`, 67, 110, 'rgba(143,216,255,0.75)', 11.5, 'left', 700);
+      label(g, t_(state.lang, 'stormAt')(state.stormEnd), 67, 110, 'rgba(143,216,255,0.75)', 11.5, 'left', 700);
     }
     const [nameA, nameB] = state.teamNames;
     const [totalA, totalB] = state.totals;
@@ -1201,15 +1207,15 @@ export class Renderer {
     label(g, nameA, cx - 70, 66, leader === 0 ? ACCENT : TEAMS[0].accent, fit(nameA), 'right', 800);
     label(g, `${totalA} : ${totalB}`, cx, 74, INK, 48, 'center', 800);
     label(g, nameB, cx + 70, 66, leader === 1 ? ACCENT : TEAMS[1].accent, fit(nameB), 'left', 800);
-    label(g, leader === -1 ? 'TIED' : `${state.teamNames[leader]} LEADS`, cx, 98, leader === -1 ? DIM : ACCENT, 11, 'center', 800);
+    label(g, leader === -1 ? t_(state.lang, 'tied') : t_(state.lang, 'leads')(state.teamNames[leader]), cx, 98, leader === -1 ? DIM : ACCENT, 11, 'center', 800);
     const ends = state.endsTotal;
     const lineFor = (t) => Array.from({ length: ends }, (_, e) =>
       state.scores[e] ? String(state.scores[e][t]) : '·').join('  ');
-    label(g, 'ENDS', 318, 122, DIM, 10.5, 'left', 700);
+    label(g, t_(state.lang, 'endsWord'), 318, 122, DIM, 10.5, 'left', 700);
     label(g, `${state.names.p1.slice(0, 3)}  ${lineFor(0)}`, 372, 122, TEAMS[0].accent, 13, 'left', 750);
     label(g, `${state.mode === 'tour' ? state.skip.short.slice(0, 3) : state.mode === '2p' ? state.names.p2.slice(0, 3) : TEAMS[1].short}  ${lineFor(1)}`, 372 + 150 + ends * 22, 122, TEAMS[1].accent, 13, 'left', 750);
     const rx = 878;
-    label(g, `END ${Math.min(state.end, state.endsTotal)} / ${state.endsTotal}`, rx, 50, INK, 21, 'left', 800);
+    label(g, t_(state.lang, 'endOf')(Math.min(state.end, state.endsTotal), state.endsTotal), rx, 50, INK, 21, 'left', 800);
     const hammerTeam = TEAMS[state.hammer];
     roundRect(g, rx, 62, 176, 30, 8);
     g.fillStyle = 'rgba(255,138,42,0.15)';
@@ -1217,7 +1223,7 @@ export class Renderer {
     g.strokeStyle = 'rgba(255,138,42,0.55)';
     g.stroke();
     drawHammer(g, rx + 18, 77);
-    label(g, `${state.teamNames[state.hammer]} HAMMER`, rx + 34, 82, '#ffb37e', state.teamNames[state.hammer].length > 10 ? 10.5 : 12.5, 'left', 800);
+    label(g, t_(state.lang, 'hammerWord')(state.teamNames[state.hammer]), rx + 34, 82, '#ffb37e', state.teamNames[state.hammer].length > 10 ? 10.5 : 12.5, 'left', 800);
     TEAMS.forEach((team, t) => {
       const left = state.stonesPerTeam - state.thrown[t];
       for (let i = 0; i < state.stonesPerTeam; i++) {
@@ -1233,12 +1239,12 @@ export class Renderer {
   }
   drawSideRail(g, state) {
     panel(g, 1082, 16, 182, 706);
-    label(g, 'THE HOUSE', 1173, 38, INK, 13.5, 'center', 800);
+    label(g, t_(state.lang, 'theHouse'), 1173, 38, INK, 13.5, 'center', 800);
     this.drawHouseInset(g, state, 1173, 112, 0.44);
     const counting = countingStones(state.stones);
     const text = counting.team === -1
-      ? 'House is empty'
-      : `${state.teamNames[counting.team]} counting ${counting.count}`;
+      ? t_(state.lang, 'houseEmpty')
+      : t_(state.lang, 'counting')(state.teamNames[counting.team], counting.count);
     label(g, text, 1173, 192, counting.team === -1 ? DIM : TEAMS[counting.team].accent, 13.5, 'center', 800);
     // Ice condition + aurora ribbons: the living-ice readout.
     roundRect(g, 1094, 202, 158, 56, 10);
@@ -1247,33 +1253,34 @@ export class Renderer {
     g.strokeStyle = state.storm ? '#4fb3ff' : 'rgba(64,170,255,0.45)';
     g.lineWidth = state.storm ? 2.2 : 1.3;
     g.stroke();
-    label(g, state.storm ? '⚡ AURORA STORM' : state.ice.condition.label, 1173, 222, '#8fd8ff', 13, 'center', 800);
-    label(g, `friction ×${state.ice.env.friction.toFixed(2)} · curl ×${state.ice.env.curl.toFixed(2)}`, 1173, 240, DIM, 11, 'center', 650);
-    label(g, `${state.ice.ribbons.length} ribbons · ` + state.ice.ribbons.map((r) => RIBBON_KINDS[r.kind].label[0]).join('+') + '',
+    label(g, state.storm ? t_(state.lang, 'auroraStorm') : dataText(state.lang, 'iceConditions', state.ice.condition.id, 'label', state.ice.condition.label), 1173, 222, '#8fd8ff', 13, 'center', 800);
+    label(g, t_(state.lang, 'frictionCurl')(state.ice.env.friction.toFixed(2), state.ice.env.curl.toFixed(2)), 1173, 240, DIM, 11, 'center', 650);
+    label(g, t_(state.lang, 'ribbonsN')(state.ice.ribbons.length,
+      state.ice.ribbons.map((r) => state.lang === 'zh' ? dataText('zh', 'ribbons', r.kind, 'short', '') : RIBBON_KINDS[r.kind].label[0]).join('+')),
     1173, 254, '#d8efff', 10.5, 'center', 700);
     // Tactical panel: skip's suggestion and predicted counting.
-    label(g, 'TACTICS', 1098, 276, DIM, 10.5, 'left', 800);
+    label(g, t_(state.lang, 'tactics'), 1098, 276, DIM, 10.5, 'left', 800);
     if (state.suggestion && (state.phase === 'aim' || state.phase === 'charge')) {
       const lines = wrapText(g, state.suggestion.text, 1098, 293, 152, 15, '#ffc79a', 11.5, 650);
       const pc = state.predictedCounting;
       if (pc) {
         const pred = pc.team === -1
-          ? 'Preview: house empty'
-          : `Preview: ${state.teamNames[pc.team]} counts ${pc.count}`;
+          ? t_(state.lang, 'previewEmpty')
+          : t_(state.lang, 'previewCounts')(state.teamNames[pc.team], pc.count);
         label(g, pred, 1098, 293 + lines * 15 + 3, pc.team === state.turnTeam ? '#8fd8ff' : '#ffc4a3', 11.5, 'left', 750);
       }
     } else if (state.mode === 'challenge' && state.challenge) {
-      wrapText(g, state.challenge.def.hint, 1098, 293, 152, 15, '#ffc79a', 11.5, 650);
+      wrapText(g, dataText(state.lang, 'challenges', state.challenge.def.id, 'hint', state.challenge.def.hint), 1098, 293, 152, 15, '#ffc79a', 11.5, 650);
     } else {
-      wrapText(g, state.ice.condition.note, 1098, 294, 152, 16, DIM, 12, 600);
+      wrapText(g, dataText(state.lang, 'iceConditions', state.ice.condition.id, 'note', state.ice.condition.note), 1098, 294, 152, 16, DIM, 12, 600);
     }
     for (const b of state.buttons.filter((b) => b.group === 'call')) {
       const suggested = state.suggestion && state.suggestion.call === b.id.slice(5)
         && (state.phase === 'aim' || state.phase === 'charge');
       this.drawButton(g, b, state);
-      if (suggested) label(g, 'SKIP’S CALL', b.x + b.w - 8, b.y + 12, b.active ? '#123763' : ACCENT, 8.5, 'right', 800);
+      if (suggested) label(g, t_(state.lang, 'skipsCall'), b.x + b.w - 8, b.y + 12, b.active ? '#123763' : ACCENT, 8.5, 'right', 800);
     }
-    label(g, 'TURN', 1173, 524, DIM, 10.5, 'center', 700);
+    label(g, t_(state.lang, 'turn'), 1173, 524, DIM, 10.5, 'center', 700);
     for (const b of state.buttons.filter((b) => b.group === 'turn' || b.group === 'rail')) {
       this.drawButton(g, b, state);
     }
@@ -1367,17 +1374,9 @@ export class Renderer {
     g.fillStyle = 'rgba(10,32,68,0.55)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 330, 196, 620, 392);
-    label(g, 'HOW TO THROW — 10 SECONDS', 640, 244, INK, 27, 'center', 800);
+    label(g, t_(state.lang, 'guideTitle'), 640, 244, INK, 27, 'center', 800);
     const touch = state.touchMode;
-    const rows = [
-      ['1 · AIM', touch ? 'Drag your finger — the glowing line is the real path.' : 'Move the mouse — the glowing line is the real path.'],
-      ['2 · SPIN', 'Press A / D (or IN-TURN / OUT-TURN) to pick the curl.'],
-      ['3 · CHARGE', touch ? 'Press & hold: the WEIGHT bar fills. Longer hold =' : 'Hold mouse or SPACE: the WEIGHT bar fills. Longer hold ='],
-      ['', 'the stone slides FARTHER. Watch “STOPS HERE” + metres.'],
-      ['4 · THROW', 'Release at GUARD / DRAW / RAISE / TAKEOUT weight.'],
-      ['5 · SWEEP 🧹', 'Stone looking SHORT? Press & HOLD AGAIN while it slides:'],
-      ['', 'carry it farther + straighter (see the IF SWEPT ring).'],
-    ];
+    const rows = t_(state.lang, 'guideRows')(touch);
     rows.forEach(([head, text], i) => {
       const y = 286 + i * 34;
       label(g, head, 372, y, '#7fc4ff', 16, 'left', 800);
@@ -1386,7 +1385,7 @@ export class Renderer {
     for (const b of state.buttons.filter((b) => b.group === 'guide')) {
       this.drawButton(g, b, state);
     }
-    label(g, 'tap anywhere to skip', 640, 640, DIM, 12.5, 'center', 600);
+    label(g, t_(state.lang, 'guideSkip'), 640, 640, DIM, 12.5, 'center', 600);
   }
   drawBottomBar(g, state) {
     panel(g, 40, 728, 1224, 64);
@@ -1397,7 +1396,7 @@ export class Renderer {
     } else if (state.phase === 'replay' && state.replay) {
       const w = 420;
       const x = 800;
-      label(g, 'REPLAY', x, 744, '#7fc4ff', 11, 'left', 800);
+      label(g, t_(state.lang, 'replay'), x, 744, '#7fc4ff', 11, 'left', 800);
       roundRect(g, x, 750, w, 9, 4.5);
       g.fillStyle = 'rgba(110,185,240,0.25)';
       g.fill();
@@ -1407,7 +1406,7 @@ export class Renderer {
     } else if (state.phase === 'sliding' && state.sliding) {
       const team = TEAMS[state.sliding.team];
       const pace = Math.round(Math.hypot(state.sliding.stone.vx, state.sliding.stone.vy));
-      label(g, state.sliding.sweeping ? 'SWEEPING — line held' : `PACE ${pace}`, 1244, 754, team.accent, 15, 'right', 750);
+      label(g, state.sliding.sweeping ? t_(state.lang, 'sweepingLine') : t_(state.lang, 'pace')(pace), 1244, 754, team.accent, 15, 'right', 750);
     } else if (state.rivalLine && (state.mode === 'match' || state.mode === 'tour') && state.phase === 'aiAim') {
       label(g, state.rivalLineText || state.rivalLine, 1244, 754, '#a8cdea', 13, 'right', 600);
     }
@@ -1422,28 +1421,30 @@ export class Renderer {
     const friction = (state.ice && state.ice.env && state.ice.env.friction) || 1;
     const chargeFor = (distance, arrival = 0) => clamp(
       (Math.sqrt(2 * 56 * friction * distance + arrival * arrival) - 150) / 415, 0.02, 0.98);
+    const callLabel = (id) => t_(state.lang, 'call' + id[0].toUpperCase() + id.slice(1));
     const calls = [
-      { id: 'guard', label: 'GUARD', at: chargeFor(500) },
-      { id: 'draw', label: 'DRAW', at: chargeFor(736) },
-      { id: 'raise', label: 'RAISE', at: chargeFor(736, 95) },
-      { id: 'takeout', label: 'TAKEOUT', at: chargeFor(736, 175) },
+      { id: 'guard', label: callLabel('guard'), at: chargeFor(500) },
+      { id: 'draw', label: callLabel('draw'), at: chargeFor(736) },
+      { id: 'raise', label: callLabel('raise'), at: chargeFor(736, 95) },
+      { id: 'takeout', label: callLabel('takeout'), at: chargeFor(736, 175) },
     ];
     const predicted = state.aim.predicted;
-    let readout = 'WEIGHT — hold longer = slides farther';
+    let readout = t_(state.lang, 'weightIdle');
     if (predicted) {
       const metres = Math.hypot(predicted.stop.x - HACK.x, predicted.stop.y - HACK.y) / 82;
       const weight = state.aim.charging ? state.aim.charge
         : (calls.find((c) => c.id === state.aim.call)?.at ?? 0);
-      const zone = weight < (calls[0].at + calls[1].at) / 2 ? 'GUARD'
-        : weight < (calls[1].at + calls[2].at) / 2 ? 'DRAW'
-        : weight < (calls[2].at + calls[3].at) / 2 ? 'RAISE' : 'TAKEOUT';
+      const zoneId = weight < (calls[0].at + calls[1].at) / 2 ? 'guard'
+        : weight < (calls[1].at + calls[2].at) / 2 ? 'draw'
+        : weight < (calls[2].at + calls[3].at) / 2 ? 'raise' : 'takeout';
+      const zone = callLabel(zoneId);
       const swept = state.aim.predictedSwept;
       const carry = swept
         ? Math.max(0, (Math.hypot(swept.stop.x - HACK.x, swept.stop.y - HACK.y)
           - Math.hypot(predicted.stop.x - HACK.x, predicted.stop.y - HACK.y)) / 82)
         : 0;
-      readout = `WEIGHT ${Math.round(weight * 100)}% · ${zone} · stops ≈ ${metres.toFixed(1)} m`
-        + (carry > 0.3 ? ` · 🧹 swept +${carry.toFixed(1)} m` : '');
+      readout = t_(state.lang, 'weightReadout')(Math.round(weight * 100), zone,
+        metres.toFixed(1), carry > 0.3 ? carry.toFixed(1) : null);
     }
     label(g, readout, x, y - 7, '#ffc79a', 12.5, 'left', 800);
     const zones = [[0, '#8fc0e8'], [(calls[0].at + calls[1].at) / 2, '#3fa9f5'],
@@ -1498,7 +1499,7 @@ export class Renderer {
     g.arc(74, 163, 6, 0, Math.PI * 2);
     g.fillStyle = Math.sin(state.time * 5) > 0 ? '#e83a3a' : 'rgba(232,58,58,0.35)';
     g.fill();
-    label(g, 'REPLAY', 90, 169, INK, 15, 'left', 800);
+    label(g, t_(state.lang, 'replay'), 90, 169, INK, 15, 'left', 800);
   }
   drawBanner(g, state) {
     const { title, sub, team } = state.banner;
@@ -1517,17 +1518,18 @@ export class Renderer {
   careerLine(state) {
     const c = state.career;
     const stars = Object.values(c.stars).reduce((a, b) => a + b, 0);
-    return `Career ${c.wins}W–${c.losses}L–${c.draws}D · ★ ${stars}/18 · ${c.takeouts} takeouts`;
+    return t_(state.lang, 'careerLine')(c.wins, c.losses, c.draws, stars, c.takeouts);
   }
   achievements(state) {
     const c = state.career;
     const stars = Object.values(c.stars).reduce((a, b) => a + b, 0);
+    const names = t_(state.lang, 'achievements');
     return [
-      ['First Win', c.wins >= 1],
-      ['Sharpshooter ★★★', Object.values(c.stars).some((s) => s >= 3)],
-      ['Aurora Regular', c.matches >= 5],
-      ['Takeout Artist', c.takeouts >= 10],
-      ['Challenge Star', stars >= 9],
+      [names[0], c.wins >= 1],
+      [names[1], Object.values(c.stars).some((s) => s >= 3)],
+      [names[2], c.matches >= 5],
+      [names[3], c.takeouts >= 10],
+      [names[4], stars >= 9],
     ];
   }
   drawEndSummary(g, state) {
@@ -1535,13 +1537,13 @@ export class Renderer {
     g.fillStyle = 'rgba(10,32,68,0.45)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 390, 222, 500, 330);
-    label(g, `END ${s.end} COMPLETE`, 640, 272, DIM, 15, 'center', 700);
-    const title = s.team === -1 ? 'BLANK END' : `${state.teamNames[s.team]} +${s.count}`;
+    label(g, t_(state.lang, 'endComplete')(s.end), 640, 272, DIM, 15, 'center', 700);
+    const title = s.team === -1 ? t_(state.lang, 'blankEnd') : `${state.teamNames[s.team]} +${s.count}`;
     label(g, title, 640, 322, s.team === -1 ? INK : TEAMS[s.team].accent, 44, 'center', 800);
     label(g, s.note, 640, 354, DIM, 15, 'center', 600);
     label(g, `${state.teamNames[0]} ${state.totals[0]}  —  ${state.totals[1]} ${state.teamNames[1]}`, 640, 398, INK, 22, 'center', 800);
-    label(g, s.team === -1 ? `${state.teamNames[state.hammer]} keeps the hammer`
-      : `${state.teamNames[state.hammer]} has the hammer next end`, 640, 428, '#ffb37e', 14.5, 'center', 700);
+    label(g, s.team === -1 ? t_(state.lang, 'keepsHammer')(state.teamNames[state.hammer])
+      : t_(state.lang, 'hasHammerNext')(state.teamNames[state.hammer]), 640, 428, '#ffb37e', 14.5, 'center', 700);
     if ((state.mode === 'match' || state.mode === 'tour') && state.rivalLine) {
       label(g, state.rivalLineText || state.rivalLine, 640, 458, '#a8cdea', 13.5, 'center', 600);
     }
@@ -1557,17 +1559,17 @@ export class Renderer {
     panel(g, 340, 180, 600, 396);
     const tour = state.mode === 'tour';
     const champion = tour && state.tourResult && state.tourResult.champion;
-    label(g, tour ? `CHAMPIONSHIP TOUR · ${state.venue.name}` : 'MATCH RESULT', 640, 224, DIM, 14, 'center', 700);
+    label(g, tour ? t_(state.lang, 'tourAt')(dataText(state.lang, 'venues', state.venue.id, 'name', state.venue.name)) : t_(state.lang, 'matchResult'), 640, 224, DIM, 14, 'center', 700);
     if (champion) this.drawTrophy(g, 640, 292, 1.15);
-    label(g, champion ? '🏆 AURORA CROWN CHAMPION' : winner === -1 ? 'A DRAW' : `${state.teamNames[winner].split(' ·')[0]} WINS`, 640, champion ? 368 : 300,
+    label(g, champion ? t_(state.lang, 'crownChampion') : winner === -1 ? t_(state.lang, 'aDraw') : t_(state.lang, 'wins')(state.teamNames[winner].split(' ·')[0]), 640, champion ? 368 : 300,
     winner === -1 ? INK : champion ? ACCENT : TEAMS[winner].accent, champion ? 36 : 46, 'center', 800);
     label(g, `${state.teamNames[0]} ${state.totals[0]}  —  ${state.totals[1]} ${state.teamNames[1]}`, 640, champion ? 402 : 346, INK, 24, 'center', 800);
-    label(g, champion ? `${state.names.p1[0] + state.names.p1.slice(1).toLowerCase()} lifts the Aurora Crown trophy under the storm lights.` : tour && state.tourResult && state.tourResult.unlockedNext
-        ? `🔓 Unlocked: ${SKIPS[state.tourStage + 1].name} at ${VENUES[state.tourStage + 1].name}`
-        : tour && winner === 1 ? `${state.skip.name} holds the venue. Retry — losing costs nothing.`
-          : winner === 0 ? `The club trophy stays with ${state.names.p1[0] + state.names.p1.slice(1).toLowerCase()} tonight.`
-            : winner === 1 ? 'Sigrid takes the trophy. Run it back?'
-              : 'Honours even on the Aurora ice.', 640, champion ? 428 : 380, DIM, 15, 'center', 600);
+    label(g, champion ? t_(state.lang, 'championLine2')(state.names.p1[0] + state.names.p1.slice(1).toLowerCase()) : tour && state.tourResult && state.tourResult.unlockedNext
+        ? t_(state.lang, 'unlockedLine')(SKIPS[state.tourStage + 1].name, dataText(state.lang, 'venues', VENUES[state.tourStage + 1].id, 'name', VENUES[state.tourStage + 1].name))
+        : tour && winner === 1 ? t_(state.lang, 'holdsVenue')(state.skip.name)
+          : winner === 0 ? t_(state.lang, 'clubTrophy')(state.names.p1[0] + state.names.p1.slice(1).toLowerCase())
+            : winner === 1 ? t_(state.lang, 'sigridTrophy')
+              : t_(state.lang, 'honoursEven'), 640, champion ? 428 : 380, DIM, 15, 'center', 600);
     label(g, this.careerLine(state), 640, 452, '#d8efff', 14.5, 'center', 700);
     if (tour && state.rivalLine) label(g, state.rivalLineText || state.rivalLine, 640, 476, '#a8cdea', 13, 'center', 600);
     const badges = tour ? [] : this.achievements(state);
@@ -1589,12 +1591,12 @@ export class Renderer {
     g.fillStyle = 'rgba(10,32,68,0.45)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
     panel(g, 380, 222, 520, 330);
-    label(g, def.name.toUpperCase(), 640, 272, DIM, 15, 'center', 700);
-    label(g, result.success ? 'CHALLENGE COMPLETE' : 'NOT THIS TIME', 640, 320, result.success ? '#8fd8ff' : '#ffc4a3', 36, 'center', 800);
+    label(g, dataText(state.lang, 'challenges', def.id, 'name', def.name).toUpperCase(), 640, 272, DIM, 15, 'center', 700);
+    label(g, result.success ? t_(state.lang, 'challengeComplete') : t_(state.lang, 'notThisTime'), 640, 320, result.success ? '#8fd8ff' : '#ffc4a3', 36, 'center', 800);
     label(g, '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars), 640, 376, result.stars ? ACCENT : DIM, 44, 'center', 800);
     wrapText(g, result.detail, 640, 412, 440, 21, INK, 15.5, 600, 'center');
     const best = state.career.stars[def.id] || 0;
-    label(g, `Best on this challenge: ${'★'.repeat(best)}${'☆'.repeat(3 - best)}   ·   ${this.careerLine(state)}`, 640, 486, DIM, 13, 'center', 650);
+    label(g, `${t_(state.lang, 'bestOnChallenge')('★'.repeat(best) + '☆'.repeat(3 - best))}   ·   ${this.careerLine(state)}`, 640, 486, DIM, 13, 'center', 650);
     for (const b of state.buttons.filter((b) => b.group === 'summary')) {
       this.drawButton(g, b, state);
     }
@@ -1634,10 +1636,10 @@ export class Renderer {
       g.fill();
     }
     this.drawMountains(g, 800, '#10305c', 120, 21);
-    label(g, '🏆 CHAMPIONSHIP TOUR', 640, 96, INK, 46, 'center', 800);
-    label(g, `${state.names.p1} — 4 rival skips · 4 venues · 6 challenges · 18 stars · one storm end per match`, 640, 130, '#ffc79a', 17, 'center', 750);
-    label(g, state.tour.champion ? '🏆 Aurora Crown champion — every venue is open. Defend the trophy.'
-      : 'Beat each skip to unlock the next venue. Losing costs nothing — retry freely.',
+    label(g, t_(state.lang, 'tourTitle'), 640, 96, INK, 46, 'center', 800);
+    label(g, t_(state.lang, 'tourSub2')(state.names.p1), 640, 130, '#ffc79a', 17, 'center', 750);
+    label(g, state.tour.champion ? t_(state.lang, 'tourChampionLine')
+      : t_(state.lang, 'tourBeatLine'),
     640, 158, DIM, 15, 'center', 600);
     g.save();
     g.strokeStyle = 'rgba(255,138,42,0.55)';
@@ -1653,9 +1655,9 @@ export class Renderer {
       this.drawButton(g, b, state);
     }
     const beatenCount = state.tour.beaten.length;
-    label(g, `Tour progress ${beatenCount}/4 skips beaten${state.tour.champion ? ' · 🏆 Crown trophy won' : ' · 🏆 Crown trophy awaits at the Colosseum'}`,
+    label(g, t_(state.lang, 'tourProgress')(beatenCount, state.tour.champion),
       1210, 700, '#d8efff', 15, 'right', 700);
-    label(g, 'Click a venue card to play that stage · Enter plays the next rival · Esc menu', 640, 756, 'rgba(168,205,234,0.9)', 13.5, 'center', 600);
+    label(g, t_(state.lang, 'tourFoot'), 640, 756, 'rgba(168,205,234,0.9)', 13.5, 'center', 600);
   }
   drawTourCard(g, b, state) {
     const i = b.stage;
@@ -1693,8 +1695,8 @@ export class Renderer {
     g.fillRect(b.x + 12, b.y + 12, b.w - 24, 74);
     this.drawScenery(g, venue.scenery, b.x + 12, b.y + 86, b.w - 24, state.time, venue.accent);
     g.restore();
-    label(g, venue.name, b.x + b.w / 2, b.y + 108, venue.accent, 14.5, 'center', 800);
-    label(g, `${venue.place} · ${venue.ends} ends`, b.x + b.w / 2, b.y + 128, DIM, 11.5, 'center', 600);
+    label(g, dataText(state.lang, 'venues', venue.id, 'name', venue.name), b.x + b.w / 2, b.y + 108, venue.accent, 14.5, 'center', 800);
+    label(g, t_(state.lang, 'endsAtVenue')(dataText(state.lang, 'venues', venue.id, 'place', venue.place), venue.ends), b.x + b.w / 2, b.y + 128, DIM, 11.5, 'center', 600);
     // Skip portrait medallion + identity.
     g.beginPath();
     g.arc(b.x + 40, b.y + 164, 24, 0, Math.PI * 2);
@@ -1702,13 +1704,13 @@ export class Renderer {
     g.fill();
     label(g, locked ? '?' : skip.short[0], b.x + 40, b.y + 173, '#123763', 22, 'center', 800);
     label(g, skip.name, b.x + 74, b.y + 158, locked ? DIM : INK, 17, 'left', 800);
-    label(g, skip.title, b.x + 74, b.y + 178, skip.accent, 12.5, 'left', 700);
-    label(g, skip.styleLabel, b.x + 20, b.y + 208, '#ffc79a', 13.5, 'left', 750);
-    wrapText(g, skip.blurb, b.x + 20, b.y + 228, b.w - 40, 17, DIM, 12.5, 600);
+    label(g, dataText(state.lang, 'skips', skip.id, 'title', skip.title), b.x + 74, b.y + 178, skip.accent, 12.5, 'left', 700);
+    label(g, dataText(state.lang, 'skips', skip.id, 'styleLabel', skip.styleLabel), b.x + 20, b.y + 208, '#ffc79a', 13.5, 'left', 750);
+    wrapText(g, dataText(state.lang, 'skips', skip.id, 'blurb', skip.blurb), b.x + 20, b.y + 228, b.w - 40, 17, DIM, 12.5, 600);
     const stats = [
-      ['GUARD', skip.guard],
-      ['TAKEOUT', skip.takeout],
-      ['ACCURACY', 1 - skip.difficulty.aiAimError / 34],
+      [t_(state.lang, 'statGuard'), skip.guard],
+      [t_(state.lang, 'statTakeout'), skip.takeout],
+      [t_(state.lang, 'statAccuracy'), 1 - skip.difficulty.aiAimError / 34],
     ];
     stats.forEach(([name, v], k) => {
       const y = b.y + 260 + k * 19;
@@ -1721,7 +1723,7 @@ export class Renderer {
       g.fill();
       label(g, `${Math.round(v * 100)}%`, b.x + b.w - 18, y + 4, INK, 11.5, 'right', 800);
     });
-    label(g, locked ? `🔒 Beat ${SKIPS[i - 1].short} to unlock` : beaten ? '✓ BEATEN — play again' : '▶ PLAY THIS STAGE', b.x + b.w / 2, b.y + b.h - 14,
+    label(g, locked ? t_(state.lang, 'beatToUnlock')(SKIPS[i - 1].short) : beaten ? t_(state.lang, 'beatenAgain') : t_(state.lang, 'playStage'), b.x + b.w / 2, b.y + b.h - 14,
     beaten ? '#8fd8ff' : locked ? DIM : ACCENT, 13.5, 'center', 800);
   }
   // Procedural venue scenery along a baseline: fjord peaks and flags,
@@ -1864,8 +1866,8 @@ export class Renderer {
     this.drawScenery(g, venue.scenery, 40, y1, 1028, state.time, venue.accent);
     // Venue sign, centred over the stands.
     const sign = state.mode === 'tour'
-      ? `🏆 ${venue.name} · vs ${state.skip.name}`
-      : state.mode === '2p' ? 'AURORA HOUSE · 2P LOCAL' : 'AURORA HOUSE · FJORDLIGHT RINK';
+      ? `🏆 ${dataText(state.lang, 'venues', venue.id, 'name', venue.name)} · ${t_(state.lang, 'vs')} ${state.skip.name}`
+      : state.mode === '2p' ? t_(state.lang, 'venueSign2p') : t_(state.lang, 'venueSignDefault');
     g.font = `800 13px ${FONT}`;
     const tw = g.measureText(sign).width + 34;
     roundRect(g, 554 - tw / 2, y0 + 2, tw, 19, 9);
@@ -1933,7 +1935,7 @@ export class Renderer {
   }
   drawStormBadge(g, state) {
     const pulse = 0.75 + 0.25 * Math.sin(state.time * 5);
-    const text = `⚡ AURORA STORM END ${state.end} · friction ×${STORM.friction} · curl ×${STORM.curl} · ${state.ice.ribbons.length} wide ribbons`;
+    const text = t_(state.lang, 'stormBadge')(state.end, STORM.friction, STORM.curl, state.ice.ribbons.length);
     g.font = `800 15px ${FONT}`;
     const tw = g.measureText(text).width + 44;
     roundRect(g, 554 - tw / 2, SHEET.top + 10, tw, 30, 15);
@@ -1948,8 +1950,8 @@ export class Renderer {
   // each one a real game event (takeout, steal, hammer, counting, storm).
   drawTicker(g, state) {
     const items = state.ticker && state.ticker.length
-      ? state.ticker : ['🎙 Aurora House Curling — live commentary'];
-    label(g, '🎙 LIVE', 62, 785, '#4fb3ff', 12.5, 'left', 800);
+      ? state.ticker : [t_(state.lang, 'tickerDefault')];
+    label(g, t_(state.lang, 'live'), 62, 785, '#4fb3ff', 12.5, 'left', 800);
     g.save();
     g.beginPath();
     g.rect(128, 772, 1116, 20);
@@ -1976,9 +1978,9 @@ export class Renderer {
     g.lineWidth = 2;
     g.stroke();
     label(g, 'AURORA HOUSE CURLING', 96, 240, INK, 44, 'left', 800);
-    label(g, 'CHAMPIONSHIP TOUR', 97, 272, '#7fc4ff', 24, 'left', 800);
-    label(g, '4 rival skips · 4 venues · storm ends · 6 trials · your own skip name', 97, 302, '#ffc79a', 17.5, 'left', 750);
-    label(g, '🧹 Both teams sweep — hold to scrub it home · guided weight control', 97, 326, '#d8efff', 14.5, 'left', 650);
+    label(g, t_(state.lang, 'coverSub'), 97, 272, '#7fc4ff', 24, 'left', 800);
+    label(g, t_(state.lang, 'coverTag'), 97, 302, '#ffc79a', 17.5, 'left', 750);
+    label(g, t_(state.lang, 'coverTag2'), 97, 326, '#d8efff', 14.5, 'left', 650);
     g.restore();
   }
   drawTrophy(g, cx, cy, scale = 1) {
@@ -2035,11 +2037,11 @@ export class Renderer {
       this.drawButton(g, b, state);
     }
   }
-  drawPaused(g) {
+  drawPaused(g, state) {
     g.fillStyle = 'rgba(10,32,68,0.5)';
     g.fillRect(0, 0, VIEW.width, VIEW.height);
-    label(g, 'PAUSED', 640, 410, INK, 44, 'center', 800);
-    label(g, 'Press P to resume', 640, 446, DIM, 16, 'center', 600);
+    label(g, t_(state.lang, 'paused'), 640, 410, INK, 44, 'center', 800);
+    label(g, t_(state.lang, 'pressP'), 640, 446, DIM, 16, 'center', 600);
   }
 }
 export function roundRect(g, x, y, w, h, r) {
@@ -2077,11 +2079,13 @@ function label(g, text, x, y, colour, size, align = 'left', weight = 600) {
 }
 function wrapText(g, text, x, y, maxWidth, lineHeight, colour, size, weight = 600, align = 'left') {
   g.font = `${weight} ${size}px ${FONT}`;
-  const words = text.split(' ');
+  // Word wrap for English; character wrap for spaceless CJK text.
+  const cjk = /[\u4e00-\u9fff]/.test(text);
+  const words = cjk ? [...text.replace(/ /g, '')] : text.split(' ');
   const lines = [];
   let current = '';
   for (const word of words) {
-    const next = current ? `${current} ${word}` : word;
+    const next = current ? (cjk ? `${current}${word}` : `${current} ${word}`) : word;
     if (g.measureText(next).width > maxWidth && current) {
       lines.push(current);
       current = word;
