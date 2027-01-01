@@ -33,7 +33,7 @@ const seed = Number(seedParam || 7);
 const freshSeed = () => (Math.floor(Math.random() * 4294967296) >>> 0) || 1;
 // ---- career record, kept locally; every access is failure-tolerant --------
 const CAREER_KEY = 'aurora-house-career-v1';
-export const PRESET_NAMES = ['EMBER', 'NIILO', 'AURORA', 'FROST', 'YAJING'];
+export const PRESET_NAMES = ['EMBER', 'NIILO', 'AURORA', 'FROST'];
 const cleanName = (raw, fallback) => {
   const name = String(raw || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim().slice(0, 10);
   return name || fallback;
@@ -52,8 +52,8 @@ function loadCareer() {
       ...blank, ...parsed,
       tour: { ...blank.tour, ...(parsed.tour || {}) },
       names: {
-        p1: cleanName(parsed.names?.p1, 'EMBER'),
-        p2: cleanName(parsed.names?.p2, 'GLACIER'),
+        p1: cleanName(parsed.names?.p1, 'EMBER') === 'EMBER' ? 'EMBER' : cleanName(parsed.names?.p1, 'EMBER'),
+        p2: cleanName(parsed.names?.p2, 'GLACIER') === 'EMBER' ? 'GLACIER' : cleanName(parsed.names?.p2, 'GLACIER'),
       },
     };
   } catch {
@@ -85,7 +85,8 @@ class Game {
     this.paused = false;
     this.showHelp = false;
     this.hoverId = null;
-    this.editingName = null;   // 'p1' | 'p2' while typing a skip name
+    this.editingName = null;   // legacy mirror of namePrompt.active
+    this.namePrompt = null;    // centred ENTER YOUR NAME modal, after PLAY
     this.touchMode = false;    // hint wording switches after first touch
     this.guide = null;         // first-match how-to overlay { until }
     this.mouse = { x: HOUSE.x, y: HOUSE.y, down: false };
@@ -115,6 +116,51 @@ class Game {
     const fallback = which === 'p1' ? 'EMBER' : 'GLACIER';
     this.career.names[which] = cleanName(raw, fallback);
     saveCareer(this.career);
+  }
+  // ---- ENTER YOUR NAME modal ---------------------------------------------
+  // The menu stays clean: pressing PLAY (or a tour stage) opens a centred
+  // pop-up to type/pick a name; only START / Enter begins play. Esc or
+  // CANCEL returns to the screen behind it. Drafts are not saved until
+  // confirmed, so cancelling never changes the stored names.
+  openNamePrompt(action) {
+    const two = action.kind === 'selected' && this.menuMode === '2p';
+    this.namePrompt = {
+      action,
+      two,
+      active: 'p1',
+      returnPhase: this.phase,
+      values: { p1: this.career.names.p1, p2: this.career.names.p2 },
+    };
+    this.editingName = 'p1';
+    announce(two ? 'Enter both player names, then press Start.'
+      : 'Enter your name, then press Start.');
+  }
+  cancelNamePrompt() {
+    if (!this.namePrompt) return;
+    this.phase = this.namePrompt.returnPhase;
+    this.namePrompt = null;
+    this.editingName = null;
+  }
+  confirmNamePrompt() {
+    if (!this.namePrompt) return;
+    const { action, two, values } = this.namePrompt;
+    this.setPlayerName('p1', values.p1);
+    if (two) this.setPlayerName('p2', values.p2);
+    this.namePrompt = null;
+    this.editingName = null;
+    if (action.kind === 'selected') this.startSelected();
+    else if (action.kind === 'tour-stage') this.startTourStage(action.stage);
+    else if (action.kind === 'challenge') this.startChallenge(action.id);
+    else if (action.kind === 'match-again') this.startMatch();
+  }
+  requestSelected() {
+    if (this.menuMode === 'tour') this.openTourMap();
+    else this.openNamePrompt({ kind: 'selected' });
+  }
+  requestTourStage(stage) {
+    if (stage < this.career.tour.unlocked) {
+      this.openNamePrompt({ kind: 'tour-stage', stage });
+    }
   }
   teamNames() {
     if (this.mode === '2p') return [`${this.career.names.p1} · P1`, `${this.career.names.p2} · P2`];
@@ -241,6 +287,8 @@ class Game {
     return `${this.storm ? '⚡ STORM · ' : ''}${this.ice.condition.label}${names ? ` · ${names}` : ''}`;
   }
   toTitle() {
+    this.namePrompt = null;
+    this.editingName = null;
     this.phase = 'title';
     this.challenge = null;
     this.replay = null;
@@ -256,6 +304,8 @@ class Game {
     else this.startMatch();
   }
   openTourMap() {
+    this.namePrompt = null;
+    this.editingName = null;
     this.mode = 'tour';
     this.menuMode = 'tour';
     this.phase = 'tourMap';
@@ -874,6 +924,26 @@ class Game {
   }
   buttons() {
     const list = [];
+    if (this.namePrompt) {
+      const np = this.namePrompt;
+      const panelY = np.two ? 150 : 190;
+      const inputY = np.two ? 292 : 326;
+      list.push({ id: 'name-p1', group: 'name', label: np.values.p1, x: 400, y: inputY, w: 480, h: 58, fontSize: 26, active: np.active === 'p1' });
+      if (np.two) {
+        list.push({ id: 'name-p2', group: 'name', label: np.values.p2, x: 400, y: inputY + 92, w: 480, h: 58, fontSize: 26, active: np.active === 'p2' });
+      }
+      const presetY = inputY + (np.two ? 172 : 84);
+      PRESET_NAMES.forEach((name, i) => {
+        list.push({
+          id: `preset-${name}`, group: 'preset', label: name,
+          x: 400 + i * 122, y: presetY, w: 112, h: 40, fontSize: 16,
+          active: np.values[np.active] === name,
+        });
+      });
+      list.push({ id: 'name-cancel', group: 'name-modal', label: 'CANCEL 取消', x: 400, y: presetY + 62, w: 170, h: 56, fontSize: 16 });
+      list.push({ id: 'name-start', group: 'name-modal', label: 'START 确认开始 ▶', x: 586, y: presetY + 62, w: 294, h: 56, fontSize: 19, active: true });
+      return list;
+    }
     if (this.phase === 'tourMap') {
       SKIPS.forEach((skip, i) => {
         list.push({
@@ -944,20 +1014,6 @@ class Game {
         x: 880, y: 566, w: 330, h: 62, fontSize: 21, active: true,
       });
       list.push({ id: 'help', group: 'title', label: 'HOW TO PLAY', x: 70, y: 566, w: 150, h: 62, fontSize: 14 });
-      // Skip-name editor: click the field and type, or tap a preset.
-      if (this.menuMode === '2p') {
-        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 248, y: 562, w: 292, h: 44, fontSize: 22, active: this.editingName === 'p1' });
-        list.push({ id: 'name-p2', group: 'name', label: this.career.names.p2, x: 556, y: 562, w: 292, h: 44, fontSize: 22, active: this.editingName === 'p2' });
-      } else {
-        list.push({ id: 'name-p1', group: 'name', label: this.career.names.p1, x: 248, y: 562, w: 600, h: 44, fontSize: 24, active: this.editingName === 'p1' });
-      }
-      PRESET_NAMES.forEach((name, i) => {
-        list.push({
-          id: `preset-${name}`, group: 'preset', label: name,
-          x: 248 + i * 122, y: 614, w: 112, h: 34, fontSize: 15,
-          active: this.career.names[this.editingName || 'p1'] === name,
-        });
-      });
       if (this.showHelp) {
         list.push({ id: 'help-close', group: 'help', label: 'CLOSE', x: 570, y: 648, w: 140, h: 44, active: true });
       }
@@ -1027,21 +1083,21 @@ class Game {
   pressButton(id) {
     audio.ensure();
     if (id === 'guide-close') { this.dismissGuide(); return; }
-    if (id === 'name-p1' || id === 'name-p2') {
-      const which = id.slice(5);
-      this.editingName = which;
-      if (this.touchMode && typeof window.prompt === 'function') {
-        const typed = window.prompt(`Skip name for ${which.toUpperCase()} (max 10 letters)`, this.career.names[which]);
-        if (typed !== null) this.setPlayerName(which, typed);
-        this.editingName = null;
-      }
+    if (this.namePrompt) {
+      if (id === 'name-p1' || id === 'name-p2') {
+        const which = id.slice(5);
+        this.namePrompt.active = which;
+        this.editingName = which;
+        if (this.touchMode && typeof window.prompt === 'function') {
+          const typed = window.prompt(`Name for ${which.toUpperCase()} (max 10 letters)`, this.namePrompt.values[which]);
+          if (typed !== null) this.namePrompt.values[which] = cleanName(typed, which === 'p1' ? 'EMBER' : 'GLACIER');
+        }
+      } else if (id.startsWith('preset-')) {
+        this.namePrompt.values[this.namePrompt.active] = id.slice(7);
+      } else if (id === 'name-start') this.confirmNamePrompt();
+      else if (id === 'name-cancel') this.cancelNamePrompt();
       return;
     }
-    if (id.startsWith('preset-')) {
-      this.setPlayerName(this.editingName || 'p1', id.slice(7));
-      return;
-    }
-    if (this.phase === 'title' && id !== 'play') this.editingName = this.editingName; // keep editing across mode picks
     if (id.startsWith('call-')) {
       this.aim.call = id.slice(5);
       const call = WEIGHT_CALLS.find((c) => c.id === this.aim.call);
@@ -1058,31 +1114,27 @@ class Game {
       else this.startMatch();
     } else if (id === 'tour-back' || id === 'tour-map') this.openTourMap();
     else if (id.startsWith('tour-stage-')) {
-      const stage = Number(id.slice(11));
-      if (stage < this.career.tour.unlocked) this.startTourStage(stage);
-    } else if (id === 'tour-next') this.startTourStage(Math.min(this.tourStage + 1, SKIPS.length - 1));
-    else if (id === 'tour-retry') this.startTourStage(this.tourStage);
+      this.requestTourStage(Number(id.slice(11)));
+    } else if (id === 'tour-next') this.openNamePrompt({ kind: 'tour-stage', stage: Math.min(this.tourStage + 1, SKIPS.length - 1) });
+    else if (id === 'tour-retry') this.openNamePrompt({ kind: 'tour-stage', stage: this.tourStage });
     else if (id === 'menu' || id === 'summary-menu') this.toTitle();
     else if (id === 'replay') {
       if (this.phase === 'replay') this.endReplay();
       else this.startReplay();
     } else if (id === 'play') {
-      this.setPlayerName('p1', this.career.names.p1);
-      this.setPlayerName('p2', this.career.names.p2);
-      this.editingName = null;
-      this.startSelected();
+      this.requestSelected();
     }
     else if (id.startsWith('mode-')) this.menuMode = id.slice(5);
-    else if (id === 'challenge-retry') this.startChallenge(this.challenge.def.id);
+    else if (id === 'challenge-retry') this.openNamePrompt({ kind: 'challenge', id: this.challenge.def.id });
     else if (id === 'challenge-next') {
       const idx = CHALLENGES.indexOf(this.challenge.def);
-      this.startChallenge(CHALLENGES[Math.min(idx + 1, CHALLENGES.length - 1)].id);
+      this.openNamePrompt({ kind: 'challenge', id: CHALLENGES[Math.min(idx + 1, CHALLENGES.length - 1)].id });
     } else if (id.startsWith('challenge-')) {
       this.selectedChallenge = id.slice(10);
     } else if (id.startsWith('ends-')) this.endsTotal = Number(id.slice(5));
     else if (id.startsWith('diff-') && id !== 'diff-none') this.difficultyKey = id.slice(5);
     else if (id === 'summary-next') {
-      if (this.phase === 'matchSummary') this.startMatch();
+      if (this.phase === 'matchSummary') this.openNamePrompt({ kind: 'match-again' });
       else this.advanceFromSummary();
     }
   }
@@ -1130,6 +1182,7 @@ class Game {
       coverOverlay: this.coverOverlay,
       names: this.career.names,
       editingName: this.editingName,
+      namePrompt: this.namePrompt,
       presetNames: PRESET_NAMES,
       touchMode: this.touchMode,
       guide: this.guide,
@@ -1160,7 +1213,7 @@ class Game {
       stars: { 'draw-button': 3, 'takeout-shot': 2, 'guard-house': 3, 'double-takeout': 1, 'freeze': 2 },
       tour: { unlocked: 3, beaten: [0, 1], trophies: 0, champion: false },
     };
-    stagedCareer.names = { p1: 'YAJING', p2: 'GLACIER' };
+    stagedCareer.names = { p1: 'EMBER', p2: 'GLACIER' };
     stagedCareer.seenGuide = true;
     this.career = stagedCareer;
     const keenWithRibbons = () => this.setIce(ICE_CONDITIONS[0], [
@@ -1261,9 +1314,9 @@ class Game {
       this.sliding = { stone: runner, team: 0, sweeping: true, sweepPower: 1 };
       this.trails = [...trailBehind(runner, 15, true), ...trailBehind(runner, 9, false)];
       this.rivalLine = SKIPS[2].lines.start[0];
-      this.instruction = '🧹 SWEEP! Yajing carrying it past the guard — Yuna still lies shot.';
+      this.instruction = '🧹 SWEEP! Ember carrying it past the guard — Yuna still lies shot.';
       setTicker([
-        '🏆 Championship Tour — Yajing vs YUNA PARK (The Lantern Surgeon) at LANTERN VILLAGE ICE',
+        '🏆 Championship Tour — Ember vs YUNA PARK (The Lantern Surgeon) at LANTERN VILLAGE ICE',
         '🥷 STEAL! Yuna scores 2 without the hammer — 4:3',
         '⚡ Aurora storm forecast: end 6 — ribbons widen, friction ×0.88, curl ×1.35',
         '🎯 Yuna lies shot, 36px from the button',
@@ -1340,7 +1393,7 @@ class Game {
       setTicker([
         '⚡ AURORA STORM END 4 — 4 wide ribbons, sheet runs fast and curls hard',
         '🎯 Ingrid lies shot, 34px from the button',
-        '🔨 Yajing holds the hammer — last stone can take the end',
+        '🔨 Ember holds the hammer — last stone can take the end',
       ]);
       this.updatePrediction();
       return;
@@ -1379,8 +1432,8 @@ class Game {
       this.rivalLine = SKIPS[3].lines.lose;
       this.instruction = 'Match complete — Aurora Crown champion.';
       setTicker([
-        '💥 TAKEOUT by Yajing — granite on granite at 212 pace',
-        '🏆 Yajing wins 6:4 at AURORA CROWN COLOSSEUM — CHAMPION',
+        '💥 TAKEOUT by Ember — granite on granite at 212 pace',
+        '🏆 Ember wins 6:4 at AURORA CROWN COLOSSEUM — CHAMPION',
       ]);
       this.camera = { scale: 1.03, x: 760, y: SHEET.centerY };
       this.celebrate(HOUSE.x, HOUSE.y, 0);
@@ -1424,8 +1477,8 @@ class Game {
       this.stones[0].flash = 0.7; this.stones[0].pop = 0.75; this.stones[0].popAge = 0.05;
       this.shakeAmp = 3.5;
       this.banner = { title: 'TAKEOUT!', sub: 'Granite on granite — that stone is gone.', team: 0, life: 2 };
-      this.instruction = 'Yajing stone running…';
-      setTicker(['💥 TAKEOUT by Yajing — granite on granite at 248 pace']);
+      this.instruction = 'Ember stone running…';
+      setTicker(['💥 TAKEOUT by Ember — granite on granite at 248 pace']);
       this.camera = { scale: 1.045, x: 820, y: 420 };
     } else {
       this.phase = 'title';
@@ -1510,7 +1563,7 @@ canvas.addEventListener('pointerdown', (event) => {
     game.mouse.down = false;
     return;
   }
-  if (game.phase === 'title') game.editingName = null;
+  if (game.namePrompt) { game.mouse.down = false; return; }
   if (game.phase === 'replay') {
     game.endReplay();
     game.mouse.down = false;
@@ -1538,20 +1591,23 @@ window.addEventListener('pointerup', () => {
   }
 });
 window.addEventListener('keydown', (event) => {
-  // Typing a skip name swallows game keys (A/D/H/R…) until Enter/Esc.
-  if (game.phase === 'title' && game.editingName) {
-    const which = game.editingName;
-    if (event.key === 'Enter' || event.key === 'Escape') {
-      game.editingName = null;
+  // The ENTER YOUR NAME modal swallows game keys (A/D/H/R…) until
+  // Enter confirms or Esc cancels back to the menu.
+  if (game.namePrompt) {
+    const np = game.namePrompt;
+    const which = np.active;
+    if (event.key === 'Enter') game.confirmNamePrompt();
+    else if (event.key === 'Escape') game.cancelNamePrompt();
+    else if (event.key === 'Tab' && np.two) {
+      event.preventDefault();
+      np.active = which === 'p1' ? 'p2' : 'p1';
+      game.editingName = np.active;
     } else if (event.key === 'Backspace') {
       event.preventDefault();
-      game.career.names[which] = game.career.names[which].slice(0, -1);
-      saveCareer(game.career);
-    } else if (/^[a-zA-Z0-9 -]$/.test(event.key) && game.career.names[which].length < 10) {
-      game.career.names[which] = (game.career.names[which] + event.key.toUpperCase()).slice(0, 10);
-      saveCareer(game.career);
+      np.values[which] = np.values[which].slice(0, -1);
+    } else if (/^[a-zA-Z0-9 -]$/.test(event.key) && np.values[which].length < 10) {
+      np.values[which] = (np.values[which] + event.key.toUpperCase()).slice(0, 10);
     }
-    if (!game.career.names[which]) game.career.names[which] = '';
     return;
   }
   if (game.guide && event.key !== ' ') game.dismissGuide();
@@ -1580,9 +1636,9 @@ window.addEventListener('keydown', (event) => {
     else if (game.phase === 'tourMap') game.toTitle();
     else if (game.phase !== 'title') game.toTitle();
   } else if (key === 'enter') {
-    if (game.phase === 'title') game.startSelected();
+    if (game.phase === 'title') game.requestSelected();
     else if (game.phase === 'tourMap') {
-      game.startTourStage(Math.min(game.career.tour.unlocked - 1, SKIPS.length - 1));
+      game.requestTourStage(Math.min(game.career.tour.unlocked - 1, SKIPS.length - 1));
     }
     else if (game.phase === 'endSummary' || game.phase === 'matchSummary') game.pressButton('summary-next');
     else if (game.phase === 'challengeResult') {

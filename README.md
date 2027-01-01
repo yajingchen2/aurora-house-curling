@@ -82,11 +82,12 @@ accuracy %), venue, ends and lock state before you play a stone.
   and a live preview of the counting if your stone stops where the preview
   line says. Shot calls (guard / draw / raise / takeout), in-turn and
   out-turn, and a weight meter with named zones guide every delivery.
-- **Your own skip name**: a big ✏ YOUR NAME panel on the menu — click the
-  box and type (or tap EMBER / NIILO /
-  AURORA / FROST / YAJING); it is remembered locally and rides the big
-  scoreboard, the commentary ticker, end summaries and the trophy screen.
-  2P names both players.
+- **Your own skip name**: press PLAY and a centred ✏ ENTER YOUR NAME
+  pop-up asks for it — type your own (max 10 letters) or tap a preset
+  (EMBER / NIILO / AURORA / FROST), then START. Esc cancels back to the
+  menu. The name is remembered locally and rides the big scoreboard, the
+  commentary ticker, end summaries and the trophy screen. Championship
+  stages ask when you pick a stage; 2P asks for both players.
 - **Both teams sweep, audibly**: sweeping is a trim, not a launch — it
   carries a stone ~11% farther and holds its line, so a draw swept the
   whole way still stops in the house. Hold while your stone runs (best
@@ -117,7 +118,7 @@ Serve the `game/` directory with any static file server, or open
 `game/index.html` in desktop Chrome. The game needs no build step, no assets
 and makes no network requests; all sound is synthesised with WebAudio.
 
-- Type your skip name on the menu, or tap a preset name.
+- Press PLAY, then type your name in the pop-up (or tap a preset) and START.
 - Move the mouse to aim the broom; the preview line bends through the ribbons.
 - Press `A` / `D` (or the TURN buttons) to choose in-turn or out-turn.
 - **Hold** mouse or `SPACE` to charge — the longer you hold, the farther

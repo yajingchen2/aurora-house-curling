@@ -190,11 +190,13 @@ export class Renderer {
     if (state.phase === 'title') {
       this.drawMenu(g, state);
       if (state.showHelp) this.drawHelp(g, state);
+      if (state.namePrompt) this.drawNamePrompt(g, state);
       return;
     }
     if (state.phase === 'tourMap') {
       this.drawTourMap(g, state);
       if (state.showHelp) this.drawHelp(g, state);
+      if (state.namePrompt) this.drawNamePrompt(g, state);
       return;
     }
     g.drawImage(this.ice, 0, 0);
@@ -258,6 +260,7 @@ export class Renderer {
     }
     if (state.showHelp) this.drawHelp(g, state);
     if (state.paused) this.drawPaused(g);
+    if (state.namePrompt) this.drawNamePrompt(g, state);
   }
   // Animated aurora light washing over the arena and reflecting on the ice.
   drawAuroraSheen(g, state) {
@@ -996,47 +999,63 @@ export class Renderer {
       label(g, state.menuMode === 'match' ? 'DIFFICULTY — SIGRID FROST' : 'PLAYERS', 540, 408, DIM, 12, 'left', 800);
       label(g, `${RIVAL.name}, ${RIVAL.title}: ${RIVAL.style} One aurora-storm end per match.`, 70, 512, '#cfeaf5', 14.5, 'left', 600);
     }
-    // Skip-name editor + career, beside the play button.
+    // Clean menu: no name panel here — PLAY opens the centred
+    // ENTER YOUR NAME pop-up. Career line only.
     const career = state.career;
     const totalStars = Object.values(career.stars).reduce((a, b) => a + b, 0);
-    panel(g, 232, 520, 632, 136);
-    g.strokeStyle = 'rgba(255,196,64,0.85)';
-    g.lineWidth = 2.4;
-    roundRect(g, 232, 520, 632, 136, 16);
-    g.stroke();
-    label(g, state.menuMode === '2p' ? '✏ PLAYER NAMES 玩家名字' : '✏ YOUR NAME 你的名字', 248, 550, GOLD, 21, 'left', 800);
-    label(g, state.editingName ? 'typing… Enter = done 正在输入' : '👆 click the box & type 点这里打字，或点下面的名字',
-      848, 550, '#cfeaf5', 13.5, 'right', 700);
-    for (const b of state.buttons.filter((b) => b.group === 'name')) {
-      const editing = state.editingName === b.id.slice(5);
-      roundRect(g, b.x, b.y, b.w, b.h, 9);
-      g.fillStyle = editing ? 'rgba(255,196,64,0.20)' : 'rgba(6,22,38,0.85)';
-      g.fill();
-      g.strokeStyle = editing ? GOLD : 'rgba(140,205,238,0.55)';
-      g.lineWidth = editing ? 2.4 : 1.4;
-      g.stroke();
-      const shown = b.label || '—';
-      label(g, shown, b.x + 16, b.y + 31, INK, 23, 'left', 800);
-      if (!editing) {
-        label(g, '✏ click to type', b.x + b.w - 14, b.y + 29, DIM, 13, 'right', 700);
-      }
-      if (editing && Math.sin(t * 6) > 0) {
-        g.font = `800 23px ${FONT}`;
-        const tw = g.measureText(shown === '—' ? '' : shown).width;
-        label(g, '▌', b.x + 18 + tw, b.y + 31, GOLD, 23, 'left', 800);
-      }
-    }
     label(g, `${state.tour.champion ? '🏆 ' : ''}★ ${totalStars}/18${career.matches ? ` · ${career.wins}W–${career.losses}L` : ''}`,
-      848, 668, GOLD, 13, 'right', 800);
-    for (const b of state.buttons.filter((b) => b.group === 'preset')) {
-      this.drawButton(g, b, state);
-    }
+      548, 592, GOLD, 16, 'center', 800);
+    label(g, state.menuMode === 'tour' ? '▶ OPEN TOUR MAP, pick a stage — then enter your name'
+      : '▶ Press PLAY — a pop-up asks your name 点 PLAY 后弹窗填名字',
+    548, 622, '#cfeaf5', 14.5, 'center', 700);
     for (const b of state.buttons.filter((b) => b.id === 'play' || b.id === 'help')) {
       this.drawButton(g, b, state);
     }
     label(g, '🖱 Aim with mouse · ✊ HOLD to charge (longer = farther) · RELEASE to throw · 🧹 HOLD while sliding to sweep it farther', 640, 684, 'rgba(234,246,251,0.95)', 15, 'center', 750);
     label(g, '⚡ Aurora-storm ends widen the ribbons (friction ×0.88 · curl ×1.35) · live commentary ticker on every sheet',
       640, 708, 'rgba(159,195,212,0.9)', 13.5, 'center', 600);
+  }
+  // Centred ENTER YOUR NAME modal over a dimmed menu/map/summary.
+  drawNamePrompt(g, state) {
+    const np = state.namePrompt;
+    const t = state.time;
+    g.fillStyle = 'rgba(3,12,22,0.72)';
+    g.fillRect(0, 0, VIEW.width, VIEW.height);
+    const panelY = np.two ? 150 : 190;
+    const panelH = np.two ? 462 : 420;
+    panel(g, 320, panelY, 640, panelH);
+    g.strokeStyle = 'rgba(255,196,64,0.9)';
+    g.lineWidth = 2.6;
+    roundRect(g, 320, panelY, 640, panelH, 18);
+    g.stroke();
+    label(g, np.two ? '✏ ENTER PLAYER NAMES' : '✏ ENTER YOUR NAME', 640, panelY + 58, GOLD, 34, 'center', 800);
+    label(g, np.two ? '填写两位玩家的名字 · type, or tap a preset' : '填写你的名字 · type, or tap a preset name',
+      640, panelY + 92, '#cfeaf5', 16, 'center', 700);
+    for (const b of state.buttons.filter((x) => x.group === 'name')) {
+      const active = np.active === b.id.slice(5);
+      if (np.two) {
+        label(g, b.id === 'name-p1' ? 'PLAYER 1 玩家一' : 'PLAYER 2 玩家二',
+          b.x, b.y - 10, active ? GOLD : DIM, 13, 'left', 800);
+      }
+      roundRect(g, b.x, b.y, b.w, b.h, 11);
+      g.fillStyle = active ? 'rgba(255,196,64,0.18)' : 'rgba(6,22,38,0.9)';
+      g.fill();
+      g.strokeStyle = active ? GOLD : 'rgba(140,205,238,0.55)';
+      g.lineWidth = active ? 2.6 : 1.5;
+      g.stroke();
+      const shown = b.label || '';
+      label(g, shown || '—', b.x + 20, b.y + 39, INK, 27, 'left', 800);
+      if (active && Math.sin(t * 6) > 0) {
+        g.font = `800 27px ${FONT}`;
+        const tw = g.measureText(shown).width;
+        label(g, '▌', b.x + 22 + tw, b.y + 39, GOLD, 27, 'left', 800);
+      }
+      if (!active) label(g, '✏ click to type', b.x + b.w - 16, b.y + 37, DIM, 13, 'right', 700);
+    }
+    for (const b of state.buttons.filter((x) => x.group === 'preset' || x.group === 'name-modal')) {
+      this.drawButton(g, b, state);
+    }
+    label(g, 'Enter = START 确认开始 · Esc = CANCEL 返回菜单', 640, panelY + panelH - 18, DIM, 13, 'center', 650);
   }
   drawMountains(g, baseY, colour, height, seedN) {
     const rng = makeRng(seedN * 131);
@@ -1321,7 +1340,7 @@ export class Renderer {
       ['3 · CHARGE', touch ? 'Press & hold: the WEIGHT bar fills. Longer hold =' : 'Hold mouse or SPACE: the WEIGHT bar fills. Longer hold ='],
       ['', 'the stone slides FARTHER. Watch “STOPS HERE” + metres.'],
       ['4 · THROW', 'Release at GUARD / DRAW / RAISE / TAKEOUT weight.'],
-      ['5 · SWEEP 🧹', 'Stone looking SHORT? Press & HOLD AGAIN while it slides:']
+      ['5 · SWEEP 🧹', 'Stone looking SHORT? Press & HOLD AGAIN while it slides:'],
       ['', 'carry it farther + straighter (see the IF SWEPT ring).'],
     ];
     rows.forEach(([head, text], i) => {
@@ -1970,7 +1989,7 @@ export class Renderer {
       ['Sweep 🧹', 'Hold while your stone runs IF it is short: brooms carry'],
       ['', 'it farther + straighter. The IF SWEPT ring previews it.'],
       ['', 'listen: your brooms are brighter/left, theirs lower/right.'],
-      ['Name', 'Type your own skip name on the menu (or tap a preset);'],
+      ['Name', 'Press PLAY: a pop-up asks your name (type or tap a preset);'],
       ['', 'it rides the scoreboard, ticker and trophy. 2P names both.'],
       ['Impact', 'Hard hits throw shockwaves, ice spray and a camera shudder;'],
       ['', 'light taps just kiss. The clack tells you how firm it was.'],
